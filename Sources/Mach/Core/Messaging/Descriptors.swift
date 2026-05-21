@@ -209,7 +209,7 @@ extension mach_msg_ool_descriptor_t: Mach.MessageDescriptor {
     /// Creates a new OOL descriptor.
     public init(
         data: Data?, copyOption: Mach.OOLDescriptorCopyOption = .virtual,
-        deallocateOnSend: Bool = false
+        deallocateOnSend: Bool = false, volatile: Bool = false
     ) {
         guard let actualData = data else {
             self.init(
@@ -217,7 +217,9 @@ extension mach_msg_ool_descriptor_t: Mach.MessageDescriptor {
                 deallocate: deallocateOnSend ? 1 : 0,
                 copy: copyOption.rawValue,
                 pad1: 0,
-                type: Mach.MessageDescriptorType.ool.rawValue,
+                type: volatile
+                    ? Mach.MessageDescriptorType.oolVolatile.rawValue
+                    : Mach.MessageDescriptorType.ool.rawValue,
                 size: 0
             )
             return
@@ -227,7 +229,9 @@ extension mach_msg_ool_descriptor_t: Mach.MessageDescriptor {
             deallocate: deallocateOnSend ? 1 : 0,
             copy: copyOption.rawValue,
             pad1: 0,
-            type: Mach.MessageDescriptorType.ool.rawValue,
+            type: volatile
+                ? Mach.MessageDescriptorType.oolVolatile.rawValue
+                : Mach.MessageDescriptorType.ool.rawValue,
             size: mach_msg_size_t(actualData.count)
         )
     }
@@ -441,12 +445,13 @@ extension Mach.MessageDescriptor where Self == mach_msg_guarded_port_descriptor_
 extension Mach.MessageDescriptor where Self == mach_msg_ool_descriptor_t {
     static func ool(
         _ data: Data, copyOption: Mach.OOLDescriptorCopyOption = .virtual,
-        deallocateOnSend: Bool = false
+        deallocateOnSend: Bool = false, volatile: Bool = false
     )
         -> mach_msg_ool_descriptor_t
     {
         mach_msg_ool_descriptor_t(
             data: data, copyOption: copyOption, deallocateOnSend: deallocateOnSend,
+            volatile: volatile
         )
     }
 }
