@@ -414,3 +414,54 @@ extension Mach.MessageBody {
         return try bodyHandler(bodyPointer)
     }
 }
+
+extension Mach.MessageDescriptor where Self == mach_msg_port_descriptor_t {
+    static func port(_ port: Mach.Port, disposition: Mach.PortDisposition)
+        -> mach_msg_port_descriptor_t
+    {
+        mach_msg_port_descriptor_t(
+            port: port, disposition: disposition
+        )
+    }
+}
+
+extension Mach.MessageDescriptor where Self == mach_msg_guarded_port_descriptor_t {
+    static func guardedPort(
+        _ port: Mach.Port, disposition: Mach.PortDisposition, context: mach_port_context_t = 0,
+        guardFlags: Mach.MessagePortGuardFlags = []
+    )
+        -> mach_msg_guarded_port_descriptor_t
+    {
+        mach_msg_guarded_port_descriptor_t(
+            port: port, disposition: disposition, context: context, guardFlags: guardFlags
+        )
+    }
+}
+
+extension Mach.MessageDescriptor where Self == mach_msg_ool_descriptor_t {
+    static func ool(
+        _ data: Data, copyOption: Mach.OOLDescriptorCopyOption = .virtual,
+        deallocateOnSend: Bool = false
+    )
+        -> mach_msg_ool_descriptor_t
+    {
+        mach_msg_ool_descriptor_t(
+            data: data, copyOption: copyOption, deallocateOnSend: deallocateOnSend,
+        )
+    }
+}
+
+extension Mach.MessageDescriptor where Self == mach_msg_ool_ports_descriptor_t {
+    static func oolPorts(
+        _ ports: [Mach.Port], disposition: Mach.PortDisposition,
+        copyMethod: Mach.OOLDescriptorCopyOption,
+        deallocateOnSend: Bool = false
+    )
+        -> mach_msg_ool_ports_descriptor_t
+    {
+        mach_msg_ool_ports_descriptor_t(
+            ports: ports, disposition: disposition, copyMethod: copyMethod,
+            deallocateOnSend: deallocateOnSend
+        )
+    }
+}
