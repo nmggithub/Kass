@@ -87,7 +87,7 @@ extension UnsafeRawPointer {
     ///   - type: The type of the value.
     /// - Returns: The parsed value.
     mutating func parseAttribute<T>(as type: T.Type) -> T {
-        let value = self.load(as: type)
+        let value = self.loadUnaligned(as: type)
         self += MemoryLayout<T>.size
         return value
     }
