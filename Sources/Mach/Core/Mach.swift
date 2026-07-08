@@ -73,16 +73,14 @@ extension Mach {
         let count = mach_msg_type_number_t(
             MemoryLayout<DataType>.size / MemoryLayout<ArrayElement>.size
         )
-        try withUnsafeBytes(of: value) { valueBytes in
-            guard let baseAddress = valueBytes.baseAddress else {
-                // We couldn't get the base address, so we can't interpret the value as an array. Send an empty array instead.
-                try self.callWithCountIn(array: [], call)
-                return
+        try withUnsafePointer(to: value) { valuePointer in
+            try valuePointer.withMemoryRebound(to: ArrayElement.self, capacity: Int(count)) {
+                arrayPointer in
+                try self.callWithCountIn(
+                    array: Array(UnsafeBufferPointer(start: arrayPointer, count: Int(count))),
+                    call
+                )
             }
-            let arrayPointer = baseAddress.bindMemory(to: ArrayElement.self, capacity: Int(count))
-            try self.callWithCountIn(
-                array: Array(UnsafeBufferPointer(start: arrayPointer, count: Int(count))), call
-            )
         }
     }
 
