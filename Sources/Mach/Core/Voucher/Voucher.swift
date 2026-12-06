@@ -21,7 +21,9 @@ extension Mach {
 
         /// All known voucher attribute keys.
         public static let allCases: [Self] = [
-            .all, .none, .atm, .importance, .bank, .pthreadPriority, .userData, .test,
+            // .atm cannot be used here as newer SDKs have minimum targes higher than when
+            //  it was obsoleted and thus complain at build-time.
+            .all, .none, .importance, .bank, .pthreadPriority, .userData, .test,
         ]
 
         public static let all = VoucherAttributeKey(

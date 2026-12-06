@@ -270,6 +270,7 @@ extension Mach {
 
         #if os(macOS)
             /// Creates a new voucher attribute recipe for an ATM command.
+            @available(macOS, obsoleted: 11.0.1)
             public init(
                 atmCommand: Mach.VoucherATMAttributeRecipeCommand,
                 previousVoucher: Mach.Voucher = Mach.Voucher.Nil, content: Data? = nil
@@ -321,15 +322,16 @@ extension Mach {
 
         /// The command in the recipe.
         public var command: any Mach.VoucherAttributeRecipeCommand {
-            var commandTypes: [any Mach.VoucherAttributeRecipeCommand.Type] = [
+            let commandTypes: [any Mach.VoucherAttributeRecipeCommand.Type] = [
                 Mach.VoucherBaseAttributeRecipeCommand.self,
                 Mach.VoucherImportanceAttributeRecipeCommand.self,
                 Mach.VoucherBankAttributeRecipeCommand.self,
                 Mach.VoucherPthreadPriorityAttributeRecipeCommand.self,
             ]
-            #if os(macOS)
-                commandTypes.append(Mach.VoucherATMAttributeRecipeCommand.self)
-            #endif  // os(macOS)
+            // This does not build on newer SDKs.
+            // #if os(macOS)
+            //     commandTypes.append(Mach.VoucherATMAttributeRecipeCommand.self)
+            // #endif  // os(macOS)
             for commandType: any Mach.VoucherAttributeRecipeCommand.Type in commandTypes {
                 let command = commandType.init(rawValue: self.typedValue.pointee.command)
                 // Known commands should have a name, so we can use the existence of
