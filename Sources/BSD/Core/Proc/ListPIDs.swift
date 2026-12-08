@@ -82,8 +82,7 @@
         public static func listPIDs(
             _ list: BSDCore.BSD.ProcPIDListDescription
         ) throws -> [pid_t] {
-            let maxPIDs = Data(try BSDCore.BSD.sysctl("kern.maxproc"))
-                .withUnsafeBytes { $0.load(as: Int32.self) }
+            let maxPIDs = try BSDCore.BSD.sysctl("kern.maxproc", as: Int32.self)
             let pidBuffer = UnsafeMutableBufferPointer<pid_t>.allocate(capacity: Int(maxPIDs))
             defer { pidBuffer.deallocate() }
             let returnedBufferSize = try BSDCore.BSD.call(
