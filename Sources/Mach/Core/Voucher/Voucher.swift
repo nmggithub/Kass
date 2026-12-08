@@ -183,19 +183,38 @@ extension Mach {
 
         /// Executes a command on the voucher.
         public func executeCommand(
-            key: Mach.VoucherAttributeKey, command: any Mach.VoucherAttributeCommand,
-            input: BitwiseCopyable? = nil
+            key: Mach.VoucherAttributeKey, command: any Mach.VoucherAttributeCommand
         ) throws -> Data? {
-            let inputContent = input != nil ? withUnsafeBytes(of: input, { Data(copy $0) }) : Data()
+            try self.executeCommand(
+                key: key, command: command, inputBytes: UnsafeRawBufferPointer(start: nil, count: 0)
+            )
+        }
+
+        /// Executes a command on the voucher with an input value.
+        public func executeCommand<Input: BitwiseCopyable>(
+            key: Mach.VoucherAttributeKey, command: any Mach.VoucherAttributeCommand,
+            input: Input
+        ) throws -> Data? {
+            // The MIG stub copies the input into the message, so its bytes can be passed in place.
+            try withUnsafeBytes(of: input) {
+                try self.executeCommand(key: key, command: command, inputBytes: $0)
+            }
+        }
+
+        private func executeCommand(
+            key: Mach.VoucherAttributeKey, command: any Mach.VoucherAttributeCommand,
+            inputBytes: UnsafeRawBufferPointer
+        ) throws -> Data? {
             let outContentPointer = mach_voucher_attr_content_t.allocate(capacity: 1)
             var outContentSize = mach_voucher_attr_content_size_t.max
             try Mach.call(
                 mach_voucher_attr_command(
                     self.name, key.rawValue, command.rawValue,
+                    // The C parameter isn't `const`, but the stub only reads from it.
                     UnsafeMutablePointer(
-                        mutating: (inputContent as NSData).bytes.assumingMemoryBound(to: UInt8.self)
+                        mutating: inputBytes.baseAddress?.assumingMemoryBound(to: UInt8.self)
                     ),
-                    mach_voucher_attr_content_size_t(inputContent.count),
+                    mach_voucher_attr_content_size_t(inputBytes.count),
                     outContentPointer, &outContentSize
                 )
             )

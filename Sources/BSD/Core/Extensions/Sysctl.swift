@@ -78,11 +78,11 @@ extension BSD {
     }
 
     /// Sets kernel state.
-    public static func sysctl(
+    public static func sysctl<DataType: BitwiseCopyable>(
         _ mibNameArray: [Int32],
-        setTo value: consuming Copyable
+        setTo value: DataType
     ) throws {
-        try withUnsafeBytes(of: &value) { bytes in
+        try withUnsafeBytes(of: value) { bytes in
             try BSD.sysctl(mibNameArray, setToArray: Array(bytes))
         }
     }
@@ -100,11 +100,11 @@ extension BSD {
     }
 
     /// Sets kernel state.
-    public static func sysctl(
+    public static func sysctl<DataType: BitwiseCopyable>(
         _ mibName: String,
-        setTo value: consuming Copyable
+        setTo value: DataType
     ) throws {
-        try withUnsafeBytes(of: &value) { bytes in
+        try withUnsafeBytes(of: value) { bytes in
             try BSD.sysctl(mibName, setToArray: Array(bytes))
         }
     }
