@@ -92,22 +92,28 @@ extension Mach {
         }
 
         /// Registers a service with the bootstrap server.
-        // - Warning: This function will truncate the service name if it is longer than `BOOTSTRAP_MAX_NAME_LEN`.
+        // - Warning: This function will truncate the service name if it is longer than `BOOTSTRAP_MAX_NAME_LEN - 1` UTF-8 bytes.
         public func register(serviceName: String, port: Mach.Port) throws {
-            var serviceNameChars = [CChar](repeating: 0, count: Int(BOOTSTRAP_MAX_NAME_LEN))
-            for i in 0..<min(serviceName.count, Int(BOOTSTRAP_MAX_NAME_LEN)) {
-                serviceNameChars[i] = serviceName.utf8CString[i]
-            }
+            // Truncate to leave room for a trailing null, then pad with nulls to the full `name_t` size.
+            var serviceNameChars = Array(
+                serviceName.utf8CString.prefix(Int(BOOTSTRAP_MAX_NAME_LEN) - 1)
+            )
+            serviceNameChars += repeatElement(
+                0, count: Int(BOOTSTRAP_MAX_NAME_LEN) - serviceNameChars.count
+            )
             try Self.call(bootstrap_register_(self.name, &serviceNameChars, port.name))
         }
 
         /// Checks in for a service with the bootstrap server.
-        // - Warning: This function will truncate the service name if it is longer than `BOOTSTRAP_MAX_NAME_LEN`.
+        // - Warning: This function will truncate the service name if it is longer than `BOOTSTRAP_MAX_NAME_LEN - 1` UTF-8 bytes.
         public func checkIn(serviceName: String) throws -> Mach.Port {
-            var serviceNameChars = [CChar](repeating: 0, count: Int(BOOTSTRAP_MAX_NAME_LEN))
-            for i in 0..<min(serviceName.count, Int(BOOTSTRAP_MAX_NAME_LEN)) {
-                serviceNameChars[i] = serviceName.utf8CString[i]
-            }
+            // Truncate to leave room for a trailing null, then pad with nulls to the full `name_t` size.
+            var serviceNameChars = Array(
+                serviceName.utf8CString.prefix(Int(BOOTSTRAP_MAX_NAME_LEN) - 1)
+            )
+            serviceNameChars += repeatElement(
+                0, count: Int(BOOTSTRAP_MAX_NAME_LEN) - serviceNameChars.count
+            )
             var receiveRight = mach_port_t(MACH_PORT_NULL)
             try Self.call(bootstrap_check_in(self.name, &serviceNameChars, &receiveRight))
             return Mach.Port(named: receiveRight)

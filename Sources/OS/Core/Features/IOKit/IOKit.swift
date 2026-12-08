@@ -41,11 +41,8 @@
 
             /// Returns if the object conforms to the given class name.
             public func conforms(to className: String) -> Bool {
-                let classNamePointer =
-                    UnsafeMutablePointer<CChar>.allocate(capacity: MemoryLayout<io_name_t>.size)
-                defer { classNamePointer.deallocate() }
-                classNamePointer.initialize(from: className, count: className.count)
-                return IOObjectConformsTo(self.name, classNamePointer) != 0
+                // Swift passes the string as a null-terminated UTF-8 C string.
+                return IOObjectConformsTo(self.name, className) != 0
             }
 
             /// Compares two IOKit objects.
@@ -643,11 +640,9 @@
                 usingMainPort mainPort: IOKitMainPort = .init()
             ) {
                 let entry =
-                    path.count <= MemoryLayout<io_string_t>.size
-                    ? IORegistryEntryFromPath(
-                        mainPort.name,
-                        String(path.prefix(MemoryLayout<io_string_t>.size))
-                    )
+                    // `io_string_t` must hold the UTF-8 bytes plus a trailing null.
+                    path.utf8.count < MemoryLayout<io_string_t>.size
+                    ? IORegistryEntryFromPath(mainPort.name, path)
                     : IORegistryEntryCopyFromPath(
                         mainPort.name,
                         path as CFString

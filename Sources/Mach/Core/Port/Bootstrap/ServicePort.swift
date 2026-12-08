@@ -12,7 +12,8 @@ extension Mach {
             limits: mach_port_limits_t = mach_port_limits_t(),
             flags: consuming Mach.PortConstructFlags = []
         ) throws -> Self {
-            guard serviceName.count <= MACH_SERVICE_PORT_INFO_STRING_NAME_MAX_BUF_LEN else {
+            // The buffer must hold the UTF-8 bytes plus a trailing null.
+            guard serviceName.utf8.count < MACH_SERVICE_PORT_INFO_STRING_NAME_MAX_BUF_LEN else {
                 fatalError("Service name is too long.")
             }
             flags.insert(.servicePort)
