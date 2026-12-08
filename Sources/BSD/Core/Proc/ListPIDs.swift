@@ -85,13 +85,13 @@
             let maxPIDs = try BSDCore.BSD.sysctl("kern.maxproc", as: Int32.self)
             let pidBuffer = UnsafeMutableBufferPointer<pid_t>.allocate(capacity: Int(maxPIDs))
             defer { pidBuffer.deallocate() }
-            let returnedBufferSize = try BSDCore.BSD.call(
-                proc_listpids(
-                    list.type.rawValue,
-                    list.info ?? 0,  // Some types don't require info, but we can't pass nil.
-                    UnsafeMutableRawPointer(pidBuffer.baseAddress),
-                    maxPIDs * Int32(MemoryLayout<pid_t>.size)
-                )
+            // For this call, the syscall's `pid` and `flavor` parameters carry the list type and info.
+            let returnedBufferSize = try BSD.Proc.info(
+                forPID: pid_t(bitPattern: list.type.rawValue),
+                call: .listPIDs,
+                // Some types don't require info, but we can't pass nil.
+                flavor: Int32(bitPattern: list.info ?? 0),
+                bufferPointer: UnsafeMutableRawBufferPointer(pidBuffer)
             )
             let returnedPIDCount = returnedBufferSize / Int32(MemoryLayout<pid_t>.size)
             return Array(pidBuffer.prefix(Int(returnedPIDCount)))

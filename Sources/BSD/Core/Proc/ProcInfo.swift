@@ -161,25 +161,46 @@
             extendedID: BSD.ProcInfoExtendedID? = nil
         ) throws -> Int32 {
             return try buffer.withUnsafeMutableBytes {
-                (bufferPointer) -> Int32 in
-                if let actualExtendedID = extendedID {
-                    try BSD.call(
-                        __proc_info_extended_id(
-                            call.rawValue, pid, UInt32(flavor),
-                            actualExtendedID.flag.rawValue, actualExtendedID.value,
-                            arg,
-                            UInt64(UInt(bitPattern: bufferPointer.baseAddress)),
-                            Int32(bufferPointer.count)
-                        )
+                try self.info(
+                    forPID: pid, call: call, flavor: flavor, arg: arg,
+                    bufferPointer: $0, extendedID: extendedID
+                )
+            }
+        }
+
+        /// Calls the `proc_info` syscall.
+        /// - Note: The `libproc` wrappers (`proc_pidinfo`, etc.) return 0 on failure, which makes
+        /// failures indistinguishable from empty results. The syscall returns -1 and sets `errno`,
+        /// so calling it directly lets failures throw.
+        @discardableResult
+        public static func info(
+            forPID pid: pid_t = 0,
+            call: BSD.ProcInfoCall,
+            // The semantics of these two are different for each call. They are set to
+            // 0 by default to indicate "no value" for calls that don't use them.
+            flavor: Int32 = 0,
+            arg: UInt64 = 0,
+            bufferPointer: UnsafeMutableRawBufferPointer,
+            // This is set to `nil` by default to use the non-extended syscall.
+            extendedID: BSD.ProcInfoExtendedID? = nil
+        ) throws -> Int32 {
+            if let actualExtendedID = extendedID {
+                return try BSD.call(
+                    __proc_info_extended_id(
+                        call.rawValue, pid, UInt32(bitPattern: flavor),
+                        actualExtendedID.flag.rawValue, actualExtendedID.value,
+                        arg,
+                        UInt64(UInt(bitPattern: bufferPointer.baseAddress)),
+                        Int32(bufferPointer.count)
                     )
-                } else {
-                    try BSD.call(
-                        __proc_info(
-                            call.rawValue, pid, flavor, arg,
-                            bufferPointer.baseAddress, Int32(bufferPointer.count)
-                        )
+                )
+            } else {
+                return try BSD.call(
+                    __proc_info(
+                        call.rawValue, pid, flavor, arg,
+                        bufferPointer.baseAddress, Int32(bufferPointer.count)
                     )
-                }
+                )
             }
         }
 

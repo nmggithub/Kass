@@ -182,11 +182,10 @@
                 arg: UInt64 = 0,
                 bufferPointer: UnsafeMutableRawBufferPointer
             ) throws -> Int32 {
-                return try BSD.call(
-                    proc_pidinfo(
-                        self.pid, flavor.rawValue, arg,
-                        bufferPointer.baseAddress, Int32(bufferPointer.count)
-                    )
+                return try BSD.Proc.info(
+                    forPID: self.pid, call: .pidInfo,
+                    flavor: flavor.rawValue, arg: arg,
+                    bufferPointer: bufferPointer
                 )
             }
 

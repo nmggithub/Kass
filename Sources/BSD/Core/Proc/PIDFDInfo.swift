@@ -83,11 +83,10 @@
                 flavor: BSD.ProcPIDFDInfoFlavor,
                 bufferPointer: UnsafeMutableRawBufferPointer
             ) throws -> Int32 {
-                try BSD.call(
-                    proc_pidfdinfo(
-                        self.pid, self.fd, flavor.rawValue,
-                        bufferPointer.baseAddress, Int32(bufferPointer.count)
-                    )
+                try BSD.Proc.info(
+                    forPID: self.pid, call: .pidFDInfo,
+                    flavor: flavor.rawValue, arg: UInt64(UInt32(bitPattern: self.fd)),
+                    bufferPointer: bufferPointer
                 )
             }
 

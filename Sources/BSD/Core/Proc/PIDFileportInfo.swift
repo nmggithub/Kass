@@ -54,11 +54,10 @@
                 flavor: BSD.ProcPIDFileportInfoFlavor,
                 bufferPointer: UnsafeMutableRawBufferPointer
             ) throws -> Int32 {
-                try BSD.call(
-                    proc_pidfileportinfo(
-                        self.pid, self.fileport.name, flavor.rawValue,
-                        bufferPointer.baseAddress, Int32(bufferPointer.count)
-                    )
+                try BSD.Proc.info(
+                    forPID: self.pid, call: .pidFileportInfo,
+                    flavor: flavor.rawValue, arg: UInt64(self.fileport.name),
+                    bufferPointer: bufferPointer
                 )
             }
 
