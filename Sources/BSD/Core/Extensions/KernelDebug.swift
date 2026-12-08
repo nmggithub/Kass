@@ -63,7 +63,7 @@
                 -> UInt64?
             {
                 // The `kdebug_trace_string` function is documented to return the string ID (a generated
-                // one if zero was passed in). `BSD.call` should handle any error return values.
+                // one if zero was passed in). It signals failure with `(uint64_t)-1`, which `BSD.call` handles.
                 let result = try BSD.call(kdebug_trace_string(debugID, stringID, string))
                 guard result != 0 else { return nil }  // No string ID was returned.
                 return result

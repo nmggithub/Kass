@@ -3,14 +3,16 @@ import Linking
 import MachCore
 
 // We dynamically link these instead of relying on what would likely be a mostly-empty header file.
+// Unlike `task_for_pid` (a Mach trap returning `kern_return_t`), these are BSD syscalls that return
+// -1 and set `errno` on failure.
 
 private let task_read_for_pid:
-    @convention(c) (task_t, pid_t, UnsafeMutablePointer<task_read_t>) -> kern_return_t =
+    @convention(c) (task_t, pid_t, UnsafeMutablePointer<task_read_t>) -> Int32 =
         libSystem
         .get(symbol: "task_read_for_pid")!.cast()
 
 private let task_inspect_for_pid:
-    @convention(c) (task_t, pid_t, UnsafeMutablePointer<task_inspect_t>) -> kern_return_t =
+    @convention(c) (task_t, pid_t, UnsafeMutablePointer<task_inspect_t>) -> Int32 =
         libSystem
         .get(symbol: "task_inspect_for_pid")!.cast()
 

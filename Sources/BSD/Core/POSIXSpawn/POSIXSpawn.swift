@@ -141,7 +141,7 @@ extension BSD {
         /// Calls a function with a pointer to the raw value and throws an error if it fails.
         /// - Note: This is meant for `posix_spawnattr_t_*` functions that take a pointer to the raw value.
         package func call(_ call: (UnsafeMutablePointer<posix_spawnattr_t?>) -> Int32) throws {
-            try BSDCore.BSD.call(call(self.rawValue))
+            try BSDCore.BSD.call(call(self.rawValue), returnsErrno: true)
         }
 
         /// Initializes a new POSIX spawn attributes object with the given raw value.
@@ -152,7 +152,7 @@ extension BSD {
         /// Initializes a new POSIX spawn attributes object.
         public convenience init() throws {
             let attrPointer = UnsafeMutablePointer<posix_spawnattr_t?>.allocate(capacity: 1)
-            try BSDCore.BSD.call(posix_spawnattr_init(attrPointer))
+            try BSDCore.BSD.call(posix_spawnattr_init(attrPointer), returnsErrno: true)
             guard attrPointer.pointee != nil else {
                 // If we somehow got past the return code check above, but the raw value is
                 //  still nil, we have a problem. We simulate a kernel memory error.
@@ -165,13 +165,15 @@ extension BSD {
         public func getFlags() throws -> POSIXSpawnFlags {
             let flagsPointer = UnsafeMutablePointer<Int16>.allocate(capacity: 1)
             defer { flagsPointer.deallocate() }
-            try BSDCore.BSD.call(posix_spawnattr_getflags(self.rawValue, flagsPointer))
+            try BSDCore.BSD.call(
+                posix_spawnattr_getflags(self.rawValue, flagsPointer), returnsErrno: true)
             return POSIXSpawnFlags(rawValue: flagsPointer.pointee)
         }
 
         /// Sets the flags.
         public func setFlags(_ flags: POSIXSpawnFlags) throws {
-            try BSDCore.BSD.call(posix_spawnattr_setflags(self.rawValue, flags.rawValue))
+            try BSDCore.BSD.call(
+                posix_spawnattr_setflags(self.rawValue, flags.rawValue), returnsErrno: true)
         }
 
         /// Gets the default signal set.
@@ -179,26 +181,29 @@ extension BSD {
             let sigdefaultPointer = UnsafeMutablePointer<sigset_t>.allocate(capacity: 1)
             defer { sigdefaultPointer.deallocate() }
             sigemptyset(sigdefaultPointer)
-            try BSDCore.BSD.call(posix_spawnattr_getsigdefault(self.rawValue, sigdefaultPointer))
+            try BSDCore.BSD.call(
+                posix_spawnattr_getsigdefault(self.rawValue, sigdefaultPointer), returnsErrno: true)
             return sigdefaultPointer.pointee
         }
 
         /// Sets the default signal set.
         public func setDefaultSignalSet(_ sigdefault: consuming sigset_t) throws {
-            try BSDCore.BSD.call(posix_spawnattr_setsigdefault(self.rawValue, &sigdefault))
+            try BSDCore.BSD.call(
+                posix_spawnattr_setsigdefault(self.rawValue, &sigdefault), returnsErrno: true)
         }
 
         /// Gets the process group ID.
         public func getProcessGroup() throws -> pid_t {
             let pgidPointer = UnsafeMutablePointer<pid_t>.allocate(capacity: 1)
             defer { pgidPointer.deallocate() }
-            try BSDCore.BSD.call(posix_spawnattr_getpgroup(self.rawValue, pgidPointer))
+            try BSDCore.BSD.call(
+                posix_spawnattr_getpgroup(self.rawValue, pgidPointer), returnsErrno: true)
             return pgidPointer.pointee
         }
 
         /// Sets the process group ID.
         public func setProcessGroup(_ pgid: pid_t) throws {
-            try BSDCore.BSD.call(posix_spawnattr_setpgroup(self.rawValue, pgid))
+            try BSDCore.BSD.call(posix_spawnattr_setpgroup(self.rawValue, pgid), returnsErrno: true)
         }
 
         /// Gets the signal mask.
@@ -206,13 +211,15 @@ extension BSD {
             let sigmaskPointer = UnsafeMutablePointer<sigset_t>.allocate(capacity: 1)
             defer { sigmaskPointer.deallocate() }
             sigemptyset(sigmaskPointer)
-            try BSDCore.BSD.call(posix_spawnattr_getsigmask(self.rawValue, sigmaskPointer))
+            try BSDCore.BSD.call(
+                posix_spawnattr_getsigmask(self.rawValue, sigmaskPointer), returnsErrno: true)
             return sigmaskPointer.pointee
         }
 
         /// Sets the signal mask.
         public func setSignalMask(_ sigmask: consuming sigset_t) throws {
-            try BSDCore.BSD.call(posix_spawnattr_setsigmask(self.rawValue, &sigmask))
+            try BSDCore.BSD.call(
+                posix_spawnattr_setsigmask(self.rawValue, &sigmask), returnsErrno: true)
         }
 
         // Gets the binary preferences.
@@ -229,7 +236,7 @@ extension BSD {
             try BSDCore.BSD.call(
                 posix_spawnattr_getbinpref_np(
                     self.rawValue, preferencesCount, binaryPreferencePointer, returnedCountPointer
-                )
+                ), returnsErrno: true
             )
             let returnedCount = returnedCountPointer.pointee
             let binaryPreferences = Array(
@@ -258,7 +265,7 @@ extension BSD {
             try BSDCore.BSD.call(
                 posix_spawnattr_setbinpref_np(
                     self.rawValue, preferencesCount, cpuTypeArrayPointer, actuallySetCountPointer
-                )
+                ), returnsErrno: true
             )
             let actuallySetCount = actuallySetCountPointer.pointee
             if actuallySetCount < preferencesCount {
@@ -292,7 +299,7 @@ extension BSD {
                     self.rawValue, preferencesCount,
                     cpuTypeArrayPointer, cpuSubtypeArrayPointer,
                     returnedCountPointer
-                )
+                ), returnsErrno: true
             )
             let returnedCount = returnedCountPointer.pointee
             let cpuTypeArray = Array(
@@ -338,7 +345,7 @@ extension BSD {
                     self.rawValue, preferencesCount,
                     cpuTypeArrayPointer, cpuSubtypeArrayPointer,
                     actuallySetCountPointer
-                )
+                ), returnsErrno: true
             )
             let actuallySetCount = actuallySetCountPointer.pointee
             if actuallySetCount < preferencesCount {
@@ -354,7 +361,8 @@ extension BSD {
         /// Sets the audit session port for the spawned process.
         public func setAuditSessionPort(_ auditSessionPort: MachCore.Mach.Port) throws {
             try BSDCore.BSD.call(
-                posix_spawnattr_setauditsessionport_np(self.rawValue, auditSessionPort.name)
+                posix_spawnattr_setauditsessionport_np(self.rawValue, auditSessionPort.name),
+                returnsErrno: true
             )
         }
 
@@ -365,7 +373,7 @@ extension BSD {
                     self.rawValue, port.mask.rawValue, port.name,
                     port.behavior.rawValue,
                     port.threadStateFlavor
-                )
+                ), returnsErrno: true
             )
         }
 
@@ -374,17 +382,22 @@ extension BSD {
             _ specialPort: MachCore.Mach.TaskSpecialPort, to port: MachCore.Mach.Port
         ) throws {
             try BSDCore.BSD.call(
-                posix_spawnattr_setspecialport_np(self.rawValue, port.name, specialPort.rawValue)
+                posix_spawnattr_setspecialport_np(self.rawValue, port.name, specialPort.rawValue),
+                returnsErrno: true
             )
         }
 
         /// Sets the CPU security mitigations for the spawned process.
         @available(macOS 11.0, iOS 14.0, *)
         public func setCPUSecurityMitigations(flags: POSIXSpawnCPUSecurityMitigations) throws {
-            try BSDCore.BSD.call(posix_spawnattr_set_csm_np(self.rawValue, flags.rawValue))
+            try BSDCore.BSD.call(
+                posix_spawnattr_set_csm_np(self.rawValue, flags.rawValue), returnsErrno: true)
         }
 
-        deinit { let _ = try? BSDCore.BSD.call(posix_spawnattr_destroy(self.rawValue)) }
+        deinit {
+            let _ = try? BSDCore.BSD.call(
+                posix_spawnattr_destroy(self.rawValue), returnsErrno: true)
+        }
     }
 
     // MARK: - POSIXSpawnFileActions
@@ -403,7 +416,8 @@ extension BSD {
         public convenience init() throws {
             let fileActionsPointer =
                 UnsafeMutablePointer<posix_spawn_file_actions_t?>.allocate(capacity: 1)
-            try BSDCore.BSD.call(posix_spawn_file_actions_init(fileActionsPointer))
+            try BSDCore.BSD.call(
+                posix_spawn_file_actions_init(fileActionsPointer), returnsErrno: true)
             guard fileActionsPointer.pointee != nil else {
                 // If we somehow got past the return code check above, but the raw value is still
                 //  nil, we have a problem. We simulate a kernel memory error.
@@ -416,7 +430,7 @@ extension BSD {
         @available(macOS 26.0, *)
         public func addChangeDirectory(toPath path: FilePath) throws {
             try BSDCore.BSD.call(
-                posix_spawn_file_actions_addchdir(self.rawValue, path.string)
+                posix_spawn_file_actions_addchdir(self.rawValue, path.string), returnsErrno: true
             )
         }
 
@@ -424,25 +438,28 @@ extension BSD {
         @available(macOS 26.0, *)
         public func addChangeDirectory(toFileDescriptor fileDescriptor: FileDescriptor) throws {
             try BSDCore.BSD.call(
-                posix_spawn_file_actions_addfchdir(self.rawValue, fileDescriptor.rawValue)
+                posix_spawn_file_actions_addfchdir(self.rawValue, fileDescriptor.rawValue),
+                returnsErrno: true
             )
         }
 
         /// Adds an action to close a file descriptor.
         public func addClose(fd: Int32) throws {
-            try BSDCore.BSD.call(posix_spawn_file_actions_addclose(self.rawValue, fd))
+            try BSDCore.BSD.call(
+                posix_spawn_file_actions_addclose(self.rawValue, fd), returnsErrno: true)
         }
 
         /// Adds an action to close a file descriptor.
         @available(macOS 11.0, iOS 14.0, *)
         public func addClose(fd: FileDescriptor) throws {
-            try BSDCore.BSD.call(posix_spawn_file_actions_addclose(self.rawValue, fd.rawValue))
+            try BSDCore.BSD.call(
+                posix_spawn_file_actions_addclose(self.rawValue, fd.rawValue), returnsErrno: true)
         }
 
         /// Adds an action to duplicate a file descriptor.
         public func addDup2(fd: Int32, toFD newFD: Int32) throws {
             try BSDCore.BSD.call(
-                posix_spawn_file_actions_adddup2(self.rawValue, fd, newFD)
+                posix_spawn_file_actions_adddup2(self.rawValue, fd, newFD), returnsErrno: true
             )
         }
 
@@ -453,7 +470,7 @@ extension BSD {
             try BSDCore.BSD.call(
                 posix_spawn_file_actions_addopen(
                     self.rawValue, fd, path, flags, mode
-                )
+                ), returnsErrno: true
             )
         }
 
@@ -468,19 +485,22 @@ extension BSD {
             try BSDCore.BSD.call(
                 posix_spawn_file_actions_addopen(
                     self.rawValue, fd, path, flags.rawValue, mode.rawValue
-                )
+                ), returnsErrno: true
             )
         }
 
         /// Adds an action to inherit a file descriptor.
         public func addInherit(fd: Int32) throws {
-            try BSDCore.BSD.call(posix_spawn_file_actions_addinherit_np(self.rawValue, fd))
+            try BSDCore.BSD.call(
+                posix_spawn_file_actions_addinherit_np(self.rawValue, fd), returnsErrno: true)
         }
 
         /// Adds an action to inherit a file descriptor.
         @available(macOS 11.0, iOS 14.0, *)
         public func addInherit(fd: FileDescriptor) throws {
-            try BSDCore.BSD.call(posix_spawn_file_actions_addinherit_np(self.rawValue, fd.rawValue))
+            try BSDCore.BSD.call(
+                posix_spawn_file_actions_addinherit_np(self.rawValue, fd.rawValue),
+                returnsErrno: true)
         }
 
         /// Adds an action to change the working directory.
@@ -491,7 +511,7 @@ extension BSD {
         )
         public func addChangeDirectory(toPath path: String) throws {
             try BSDCore.BSD.call(
-                posix_spawn_file_actions_addchdir_np(self.rawValue, path)
+                posix_spawn_file_actions_addchdir_np(self.rawValue, path), returnsErrno: true
             )
         }
 
@@ -503,7 +523,7 @@ extension BSD {
         )
         public func addChangeDirectory(toFD fd: Int32) throws {
             try BSDCore.BSD.call(
-                posix_spawn_file_actions_addfchdir_np(self.rawValue, fd)
+                posix_spawn_file_actions_addfchdir_np(self.rawValue, fd), returnsErrno: true
             )
         }
 
@@ -515,11 +535,15 @@ extension BSD {
         )
         public func addChangeDirectory(toFD fd: FileDescriptor) throws {
             try BSDCore.BSD.call(
-                posix_spawn_file_actions_addfchdir_np(self.rawValue, fd.rawValue)
+                posix_spawn_file_actions_addfchdir_np(self.rawValue, fd.rawValue),
+                returnsErrno: true
             )
         }
 
-        deinit { let _ = try? BSDCore.BSD.call(posix_spawn_file_actions_destroy(self.rawValue)) }
+        deinit {
+            let _ = try? BSDCore.BSD.call(
+                posix_spawn_file_actions_destroy(self.rawValue), returnsErrno: true)
+        }
     }
 
     // MARK: - POSIXSpawn

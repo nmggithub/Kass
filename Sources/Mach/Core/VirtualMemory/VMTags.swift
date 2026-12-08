@@ -449,9 +449,11 @@
                 // is usually returned before any actual work is done, which is what's happening here).
                 throw MachError(.invalidArgument)
             }
-            mach_vm_range_create(
-                // `MACH_VM_RANGE_FLAVOR_V1` is the only available flavor, so we'll just use that.
-                self.task.name, .MACH_VM_RANGE_FLAVOR_V1, &recipes, size
+            try Mach.call(
+                mach_vm_range_create(
+                    // `MACH_VM_RANGE_FLAVOR_V1` is the only available flavor, so we'll just use that.
+                    self.task.name, .MACH_VM_RANGE_FLAVOR_V1, &recipes, size
+                )
             )
         }
     }

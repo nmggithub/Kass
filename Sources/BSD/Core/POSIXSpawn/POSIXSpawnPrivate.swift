@@ -113,26 +113,34 @@ extension BSD.POSIXSpawnAttributes {
     public func getProcessControl() throws -> BSD.POSIXSpawnProcessControlOption {
         let processControlPointer = UnsafeMutablePointer<Int32>.allocate(capacity: 1)
         defer { processControlPointer.deallocate() }
-        try BSDCore.BSD.call(posix_spawnattr_getpcontrol_np(self.rawValue, processControlPointer))
+        try BSDCore.BSD.call(
+            posix_spawnattr_getpcontrol_np(self.rawValue, processControlPointer), returnsErrno: true
+        )
         return BSD.POSIXSpawnProcessControlOption(rawValue: processControlPointer.pointee)
     }
 
     /// Sets the process control option for the spawned process.
     public func setProcessControl(_ processControl: BSD.POSIXSpawnProcessControlOption) throws {
-        try BSDCore.BSD.call(posix_spawnattr_setpcontrol_np(self.rawValue, processControl.rawValue))
+        try BSDCore.BSD.call(
+            posix_spawnattr_setpcontrol_np(self.rawValue, processControl.rawValue),
+            returnsErrno: true)
     }
 
     /// Gets the process type for the spawned process.
     public func getProcessType() throws -> BSD.POSIXSpawnProcessType {
         let processTypePointer = UnsafeMutablePointer<Int32>.allocate(capacity: 1)
         defer { processTypePointer.deallocate() }
-        try BSDCore.BSD.call(posix_spawnattr_getprocesstype_np(self.rawValue, processTypePointer))
+        try BSDCore.BSD.call(
+            posix_spawnattr_getprocesstype_np(self.rawValue, processTypePointer), returnsErrno: true
+        )
         return BSD.POSIXSpawnProcessType(rawValue: processTypePointer.pointee)
     }
 
     /// Sets the process type for the spawned process.
     public func setProcessType(_ processType: BSD.POSIXSpawnProcessType) throws {
-        try BSDCore.BSD.call(posix_spawnattr_setprocesstype_np(self.rawValue, processType.rawValue))
+        try BSDCore.BSD.call(
+            posix_spawnattr_setprocesstype_np(self.rawValue, processType.rawValue),
+            returnsErrno: true)
     }
 
     /// Gets the CPU monitor setting for the spawned process.
@@ -144,18 +152,21 @@ extension BSD.POSIXSpawnAttributes {
             intervalPointer.deallocate()
         }
         try BSDCore.BSD.call(
-            posix_spawnattr_getcpumonitor(self.rawValue, percentagePointer, intervalPointer))
+            posix_spawnattr_getcpumonitor(self.rawValue, percentagePointer, intervalPointer),
+            returnsErrno: true)
         return (percentagePointer.pointee, intervalPointer.pointee)
     }
 
     /// Sets the CPU monitor setting for the spawned process.
     public func setCPUMonitor(percentage: UInt64, interval: UInt64) throws {
-        try BSDCore.BSD.call(posix_spawnattr_setcpumonitor(self.rawValue, percentage, interval))
+        try BSDCore.BSD.call(
+            posix_spawnattr_setcpumonitor(self.rawValue, percentage, interval), returnsErrno: true)
     }
 
     /// Sets the CPU monitor to the default setting for the spawned process.
     public func setCPUMonitorDefault() throws {
-        try BSDCore.BSD.call(posix_spawnattr_setcpumonitor_default(self.rawValue))
+        try BSDCore.BSD.call(
+            posix_spawnattr_setcpumonitor_default(self.rawValue), returnsErrno: true)
     }
 
     /// Sets the jetsam settings for the spawned process.
@@ -165,7 +176,7 @@ extension BSD.POSIXSpawnAttributes {
         try BSDCore.BSD.call(
             posix_spawnattr_setjetsam_ext(
                 self.rawValue, flags, priority, memoryLimits.active, memoryLimits.inactive
-            )
+            ), returnsErrno: true
         )
     }
 
@@ -175,26 +186,29 @@ extension BSD.POSIXSpawnAttributes {
         try BSDCore.BSD.call(
             posix_spawnattr_set_jetsam_ttr_np(
                 self.rawValue, UInt32(ttrs.count), &ttrs
-            )
+            ), returnsErrno: true
         )
     }
 
     /// Sets the thread limit for the spawned process.
     @available(macOS 10.14, *)
     public func setThreadLimit(_ threadLimit: Int32) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_threadlimit_ext(self.rawValue, threadLimit))
+        try BSDCore.BSD.call(
+            posix_spawnattr_set_threadlimit_ext(self.rawValue, threadLimit), returnsErrno: true)
     }
 
     /// Sets the kqueue workloop limits for the spawned process.
     @available(macOS 14.3, iOS 17.4, *)
     public func setKQueueWorkloopLimits(soft: UInt32, hard: UInt32) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_kqworklooplimit_ext(self.rawValue, soft, hard))
+        try BSDCore.BSD.call(
+            posix_spawnattr_set_kqworklooplimit_ext(self.rawValue, soft, hard), returnsErrno: true)
     }
 
     /// Sets the conclave memory limit for the spawned process.
     @available(macOS 26.0, *)
     public func setConclaveMemoryLimit(_ limit: UInt32) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_conclavememlimit_ext(self.rawValue, limit))
+        try BSDCore.BSD.call(
+            posix_spawnattr_set_conclavememlimit_ext(self.rawValue, limit), returnsErrno: true)
     }
 
     /// Sets the importance watch ports for the spawned process.
@@ -205,7 +219,7 @@ extension BSD.POSIXSpawnAttributes {
         try BSDCore.BSD.call(
             posix_spawnattr_set_importancewatch_port_np(
                 self.rawValue, Int32(ports.count), portNameArrayPointer
-            )
+            ), returnsErrno: true
         )
     }
 
@@ -218,7 +232,7 @@ extension BSD.POSIXSpawnAttributes {
         try BSDCore.BSD.call(
             posix_spawnattr_set_registered_ports_np(
                 self.rawValue, portNameArrayPointer, UInt32(ports.count)
-            )
+            ), returnsErrno: true
         )
     }
 
@@ -226,14 +240,16 @@ extension BSD.POSIXSpawnAttributes {
     @available(macOS 12.0, iOS 15.0, *)
     public func setPortLimits(softLimit: UInt32, hardLimit: UInt32) throws {
         try BSDCore.BSD.call(
-            posix_spawnattr_set_portlimits_ext(self.rawValue, softLimit, hardLimit))
+            posix_spawnattr_set_portlimits_ext(self.rawValue, softLimit, hardLimit),
+            returnsErrno: true)
     }
 
     /// Sets the file descriptor limits for the spawned process.
     @available(macOS 12.0, iOS 15.0, *)
     public func setFileDescriptorLimits(softLimit: UInt32, hardLimit: UInt32) throws {
         try BSDCore.BSD.call(
-            posix_spawnattr_set_filedesclimit_ext(self.rawValue, softLimit, hardLimit))
+            posix_spawnattr_set_filedesclimit_ext(self.rawValue, softLimit, hardLimit),
+            returnsErrno: true)
     }
 
     /// Gets the MAC policy information for the spawned process.
@@ -252,7 +268,7 @@ extension BSD.POSIXSpawnAttributes {
         try BSDCore.BSD.call(
             posix_spawnattr_getmacpolicyinfo_np(
                 self.rawValue, macPolicyNamePointer, macPolicyDataPointer, macPolicyDataSizePointer
-            )
+            ), returnsErrno: true
         )
         let policyName = String(cString: macPolicyNamePointer)
         let policyDataSize = macPolicyDataSizePointer.pointee
@@ -271,7 +287,7 @@ extension BSD.POSIXSpawnAttributes {
                     self.rawValue, policyName,
                     UnsafeMutableRawPointer(mutating: bytes.baseAddress!),
                     bytes.count
-                )
+                ), returnsErrno: true
             )
         }
     }
@@ -279,49 +295,58 @@ extension BSD.POSIXSpawnAttributes {
     /// Sets the coalition information for the spawned process.
     public func setCoalition(coalitionID: UInt64, type: Int32, role: Int32) throws {
         try BSDCore.BSD.call(
-            posix_spawnattr_setcoalition_np(self.rawValue, coalitionID, type, role))
+            posix_spawnattr_setcoalition_np(self.rawValue, coalitionID, type, role),
+            returnsErrno: true)
     }
 
     /// Gets the QOS clamp setting for the spawned process.
     public func getQOSClamp() throws -> UInt64 {
         let qosClampPointer = UnsafeMutablePointer<UInt64>.allocate(capacity: 1)
         defer { qosClampPointer.deallocate() }
-        try BSDCore.BSD.call(posix_spawnattr_get_qos_clamp_np(self.rawValue, qosClampPointer))
+        try BSDCore.BSD.call(
+            posix_spawnattr_get_qos_clamp_np(self.rawValue, qosClampPointer), returnsErrno: true)
         return qosClampPointer.pointee
     }
 
     /// Sets the QOS clamp setting for the spawned process.
     public func setQOSClamp(_ qosClamp: UInt64) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_qos_clamp_np(self.rawValue, qosClamp))
+        try BSDCore.BSD.call(
+            posix_spawnattr_set_qos_clamp_np(self.rawValue, qosClamp), returnsErrno: true)
     }
 
     /// Gets the Darwin role for the spawned process.
     public func getDarwinRole() throws -> BSD.DarwinRole {
         let darwinRolePointer = UnsafeMutablePointer<UInt64>.allocate(capacity: 1)
         defer { darwinRolePointer.deallocate() }
-        try BSDCore.BSD.call(posix_spawnattr_get_darwin_role_np(self.rawValue, darwinRolePointer))
+        try BSDCore.BSD.call(
+            posix_spawnattr_get_darwin_role_np(self.rawValue, darwinRolePointer), returnsErrno: true
+        )
         return BSD.DarwinRole(rawValue: Int32(darwinRolePointer.pointee))
     }
 
     /// Sets the Darwin role for the spawned process.
     public func setDarwinRole(_ darwinRole: BSD.DarwinRole) throws {
         try BSDCore.BSD.call(
-            posix_spawnattr_set_darwin_role_np(self.rawValue, UInt64(darwinRole.rawValue)))
+            posix_spawnattr_set_darwin_role_np(self.rawValue, UInt64(darwinRole.rawValue)),
+            returnsErrno: true)
     }
 
     /// Sets the persona for the spawned process.
     public func setPersona(personaID: uid_t, flags: UInt32) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_persona_np(self.rawValue, personaID, flags))
+        try BSDCore.BSD.call(
+            posix_spawnattr_set_persona_np(self.rawValue, personaID, flags), returnsErrno: true)
     }
 
     /// Sets the persona UID for the spawned process.
     public func setPersonaUID(_ uid: uid_t) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_persona_uid_np(self.rawValue, uid))
+        try BSDCore.BSD.call(
+            posix_spawnattr_set_persona_uid_np(self.rawValue, uid), returnsErrno: true)
     }
 
     /// Sets the persona GID for the spawned process.
     public func setPersonaGID(_ gid: gid_t) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_persona_gid_np(self.rawValue, gid))
+        try BSDCore.BSD.call(
+            posix_spawnattr_set_persona_gid_np(self.rawValue, gid), returnsErrno: true)
     }
 
     /// Sets the persona groups for the spawned process.
@@ -332,26 +357,27 @@ extension BSD.POSIXSpawnAttributes {
         try BSDCore.BSD.call(
             posix_spawnattr_set_persona_groups_np(
                 self.rawValue, Int32(groups.count), gidArrayPointer, uid
-            )
+            ), returnsErrno: true
         )
     }
 
     /// Sets the max address for the spawned process.
     @available(macOS 10.14, *)
     public func setMaxAddress(_ maxAddress: UInt64) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_max_addr_np(self.rawValue, maxAddress))
+        try BSDCore.BSD.call(
+            posix_spawnattr_set_max_addr_np(self.rawValue, maxAddress), returnsErrno: true)
     }
 
     /// Sets the UID for the spawned process.
     @available(macOS 10.15, iOS 13.0, *)
     public func setUID(_ uid: uid_t) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_uid_np(self.rawValue, uid))
+        try BSDCore.BSD.call(posix_spawnattr_set_uid_np(self.rawValue, uid), returnsErrno: true)
     }
 
     /// Sets the GID for the spawned process.
     @available(macOS 10.15, iOS 13.0, *)
     public func setGID(_ gid: gid_t) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_gid_np(self.rawValue, gid))
+        try BSDCore.BSD.call(posix_spawnattr_set_gid_np(self.rawValue, gid), returnsErrno: true)
     }
 
     /// Sets the groups for the spawned process.
@@ -361,14 +387,15 @@ extension BSD.POSIXSpawnAttributes {
         defer { gidArrayPointer.deallocate() }
         gidArrayPointer.initialize(from: groups, count: groups.count)
         try BSDCore.BSD.call(
-            posix_spawnattr_set_groups_np(self.rawValue, Int32(groups.count), gidArrayPointer, uid)
+            posix_spawnattr_set_groups_np(self.rawValue, Int32(groups.count), gidArrayPointer, uid),
+            returnsErrno: true
         )
     }
 
     /// Sets the login name for the spawned process.
     @available(macOS 10.15, iOS 13.0, *)
     public func setLogin(_ login: String) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_login_np(self.rawValue, login))
+        try BSDCore.BSD.call(posix_spawnattr_set_login_np(self.rawValue, login), returnsErrno: true)
     }
 
     /// Sets the subsystem root path for the spawned process.
@@ -377,7 +404,7 @@ extension BSD.POSIXSpawnAttributes {
         try path.withCString { pathCString in
             let _ = try BSDCore.BSD.call(
                 posix_spawnattr_set_subsystem_root_path_np(
-                    self.rawValue, UnsafeMutablePointer(mutating: pathCString))
+                    self.rawValue, UnsafeMutablePointer(mutating: pathCString)), returnsErrno: true
             )
         }
     }
@@ -385,50 +412,59 @@ extension BSD.POSIXSpawnAttributes {
     /// Sets the platform for the spawned process.
     @available(macOS 11.0, iOS 14.0, *)
     public func setPlatform(_ platform: Int32, flags: UInt32) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_platform_np(self.rawValue, platform, flags))
+        try BSDCore.BSD.call(
+            posix_spawnattr_set_platform_np(self.rawValue, platform, flags), returnsErrno: true)
     }
 
     /// Disables the use of pointer authentication A keys for the spawned process.
     @available(macOS 11.0, iOS 14.0, *)
     public func disablePointerAuthenticationAKeys(flags: UInt32) throws {
-        try BSDCore.BSD.call(posix_spawnattr_disable_ptr_auth_a_keys_np(self.rawValue, flags))
+        try BSDCore.BSD.call(
+            posix_spawnattr_disable_ptr_auth_a_keys_np(self.rawValue, flags), returnsErrno: true)
     }
 
     /// Sets the use of the alternative Rosetta runtime for the spawned process.
     @available(macOS 12.0, iOS 15.0, *)
     public func useAlternativeRosettaRuntime(flags: UInt32) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_alt_rosetta_np(self.rawValue, flags))
+        try BSDCore.BSD.call(
+            posix_spawnattr_set_alt_rosetta_np(self.rawValue, flags), returnsErrno: true)
     }
 
     /// Sets the crash count for the spawned process.
     @_spi_available(macOS 13.1, *)
     public func setCrashCount(_ count: UInt32, timeout: UInt32) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_crash_count_np(self.rawValue, count, timeout))
+        try BSDCore.BSD.call(
+            posix_spawnattr_set_crash_count_np(self.rawValue, count, timeout), returnsErrno: true)
     }
 
     /// Sets the crash behavior for the spawned process.
     @available(macOS 13.0, iOS 16.0, *)
     public func setCrashBehavior(_ behavior: UInt32) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_crash_behavior_np(self.rawValue, behavior))
+        try BSDCore.BSD.call(
+            posix_spawnattr_set_crash_behavior_np(self.rawValue, behavior), returnsErrno: true)
     }
 
     /// Sets the crash behavior deadline for the spawned process.
     @available(macOS 13.0, iOS 16.0, *)
     public func setCrashBehaviorDeadline(_ deadline: UInt64, flags: UInt32) throws {
         try BSDCore.BSD.call(
-            posix_spawnattr_set_crash_behavior_deadline_np(self.rawValue, deadline, flags))
+            posix_spawnattr_set_crash_behavior_deadline_np(self.rawValue, deadline, flags),
+            returnsErrno: true)
     }
 
     /// Sets the launch type for the spawned process.
     @_spi_available(macOS 13.0, *)
     public func setLaunchType(_ type: cs_launch_type_t) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_launch_type_np(self.rawValue, type.rawValue))
+        try BSDCore.BSD.call(
+            posix_spawnattr_set_launch_type_np(self.rawValue, type.rawValue), returnsErrno: true)
     }
 
     /// Sets the use of security shims for the spawned process.
     @_spi_available(macOS 14.0, *)
     public func setUseSecurityShims(flags: UInt32) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_use_sec_transition_shims_np(self.rawValue, flags))
+        try BSDCore.BSD.call(
+            posix_spawnattr_set_use_sec_transition_shims_np(self.rawValue, flags),
+            returnsErrno: true)
     }
 
     /// Sets policy for the use of the dataless file materialization for the spawned process.
@@ -437,14 +473,16 @@ extension BSD.POSIXSpawnAttributes {
         _ policy: BSD.DatalessFileMaterializationIOPolicy
     ) throws {
         try BSDCore.BSD.call(
-            posix_spawnattr_setdataless_iopolicy_np(self.rawValue, policy.rawValue)
+            posix_spawnattr_setdataless_iopolicy_np(self.rawValue, policy.rawValue),
+            returnsErrno: true
         )
     }
 
     /// Sets the conclave ID for the spawned process.
     @_spi_available(macOS 14.0, *)
     public func setConclaveID(_ conclaveID: String) throws {
-        try BSDCore.BSD.call(posix_spawnattr_set_conclave_id_np(self.rawValue, conclaveID))
+        try BSDCore.BSD.call(
+            posix_spawnattr_set_conclave_id_np(self.rawValue, conclaveID), returnsErrno: true)
     }
 }
 
@@ -453,7 +491,8 @@ extension BSD.POSIXSpawnAttributes {
     @available(macOS 10.15, iOS 13.0, *)
     public func addFilePortDup2(_ fileport: BSD.Fileport, toFD fd: Int32) throws {
         try BSDCore.BSD.call(
-            posix_spawn_file_actions_add_fileportdup2_np(self.rawValue, fileport.name, fd)
+            posix_spawn_file_actions_add_fileportdup2_np(self.rawValue, fileport.name, fd),
+            returnsErrno: true
         )
     }
 
@@ -461,7 +500,8 @@ extension BSD.POSIXSpawnAttributes {
     @available(macOS 11.0, iOS 14.0, *)
     public func addFilePortDup2(_ fileport: BSD.Fileport, toFD fd: FileDescriptor) throws {
         try BSDCore.BSD.call(
-            posix_spawn_file_actions_add_fileportdup2_np(self.rawValue, fileport.name, fd.rawValue)
+            posix_spawn_file_actions_add_fileportdup2_np(self.rawValue, fileport.name, fd.rawValue),
+            returnsErrno: true
         )
     }
 }
