@@ -136,8 +136,9 @@ extension Mach.Task {
                 capacity: Int(portsCount)
             )
             try Mach.call(mach_ports_lookup(self.name, &ports, &portsCount))
+            // The send rights are copied into the calling task's name space, not the target task's.
             return (0..<Int(portsCount)).map {
-                Mach.Port(named: ports![$0], inNameSpaceOf: self)
+                Mach.Port(named: ports![$0], inNameSpaceOf: .current)
             }
         }
     }

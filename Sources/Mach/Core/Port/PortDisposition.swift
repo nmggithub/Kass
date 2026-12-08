@@ -62,10 +62,10 @@ extension Mach {
 }
 
 extension Mach.Port {
-    /// Extracts a right from the port and brings it into the a given task's name space.
+    /// Extracts a right from the port and brings it into the current task's name space.
+    /// - Note: `mach_port_extract_right` always places the right in the calling task's name space.
     public func extractRight<PortType: Mach.Port>(
-        using disposition: Mach.PortDisposition,
-        intoNameSpaceOf receivingTask: Mach.Task = .current
+        using disposition: Mach.PortDisposition
     ) throws -> PortType {
         var extractedRight = mach_port_name_t()
         // We have to pass this, but we ignore it. All it does it tell us what kind of right we got (which we should already know).
@@ -75,7 +75,7 @@ extension Mach.Port {
                 self.owningTask.name, self.name, disposition.rawValue, &extractedRight, &typeName
             )
         )
-        return PortType(named: extractedRight, inNameSpaceOf: receivingTask)
+        return PortType(named: extractedRight, inNameSpaceOf: .current)
     }
 
     /// Inserts a right from the port into the specified task's name space.

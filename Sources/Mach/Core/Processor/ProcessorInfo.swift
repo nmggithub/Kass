@@ -31,9 +31,14 @@ extension Mach {
         ) throws -> DataType where DataType: BitwiseCopyable {
             try Mach.callWithCountInOut(type: type) {
                 (array: processor_info_t, count) in
-                var hostName = self.processor.owningHost.name
-                return processor_info(
+                var hostName = mach_port_name_t(MACH_PORT_NULL)
+                let ret = processor_info(
                     self.processor.name, flavor.rawValue, &hostName, array, &count)
+                // The kernel always returns a send right to the host port here, which we don't use.
+                if ret == KERN_SUCCESS, hostName != MACH_PORT_NULL {
+                    mach_port_deallocate(mach_task_self_, hostName)
+                }
+                return ret
             }
         }
     }
