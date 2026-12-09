@@ -130,7 +130,7 @@ extension Mach {
 
 extension Mach {
     /// A right to a port.
-    public struct PortRights: OptionSet, KassHelpers.NamedOptionEnum, Hashable {
+    public struct PortRight: KassHelpers.NamedOptionEnum, Hashable {
         /// The name of the port right, if it can be determined.
         public let name: String?
 
@@ -143,14 +143,8 @@ extension Mach {
         /// The raw value of the port right.
         public let rawValue: mach_port_right_t
 
-        public static var allCases: [Mach.PortRights] {
-            [.send, .receive, .sendOnce, .portSet, .deadName]
-        }
-
-        /// The individual rights in the set.
-        public var rights: [Mach.PortRights] {
-            Mach.PortRights.allCases.filter { contains($0) }
-        }
+        /// All known port rights.
+        public static let allCases: [Self] = [.send, .receive, .sendOnce, .portSet, .deadName]
 
         /// A right to send messages to a port.
         public static let send = Self(name: "send", rawValue: MACH_PORT_RIGHT_SEND)
@@ -166,6 +160,56 @@ extension Mach {
 
         /// A special right that is named by a dead name.
         public static let deadName = Self(name: "deadName", rawValue: MACH_PORT_RIGHT_DEAD_NAME)
+    }
+
+    /// A set of rights to a port.
+    /// - Note: The raw values are `mach_port_type_t` bits (like `MACH_PORT_TYPE_SEND`), which Swift can't
+    /// import, so each is computed like `MACH_PORT_TYPE(right)`.
+    public struct PortRights: OptionSet, KassHelpers.NamedOptionEnum, Hashable {
+        /// The name of the port rights, if they can be determined.
+        public let name: String?
+
+        /// Represents a set of port rights with an optional name.
+        public init(name: String?, rawValue: mach_port_type_t) {
+            self.name = name
+            self.rawValue = rawValue
+        }
+
+        /// The raw value of the port rights.
+        public let rawValue: mach_port_type_t
+
+        /// All known port rights.
+        public static let allCases: [Self] = [.send, .receive, .sendOnce, .portSet, .deadName]
+
+        /// The individual rights in the set.
+        public var rights: [Mach.PortRight] {
+            Mach.PortRight.allCases.filter { self.rawValue & (1 << ($0.rawValue + 16)) != 0 }
+        }
+
+        /// A right to send messages to a port.
+        public static let send = Self(
+            name: "send", rawValue: mach_port_type_t(1) << (MACH_PORT_RIGHT_SEND + 16)
+        )
+
+        /// A right to receive messages from a port.
+        public static let receive = Self(
+            name: "receive", rawValue: mach_port_type_t(1) << (MACH_PORT_RIGHT_RECEIVE + 16)
+        )
+
+        /// A right to send messages to a port once.
+        public static let sendOnce = Self(
+            name: "sendOnce", rawValue: mach_port_type_t(1) << (MACH_PORT_RIGHT_SEND_ONCE + 16)
+        )
+
+        /// A special right to manage a collection of ports (a port set).
+        public static let portSet = Self(
+            name: "portSet", rawValue: mach_port_type_t(1) << (MACH_PORT_RIGHT_PORT_SET + 16)
+        )
+
+        /// A special right that is named by a dead name.
+        public static let deadName = Self(
+            name: "deadName", rawValue: mach_port_type_t(1) << (MACH_PORT_RIGHT_DEAD_NAME + 16)
+        )
     }
 
     /// A port ``name`` in the ``owningTask``'s name space.
@@ -189,14 +233,10 @@ extension Mach {
             get throws {
                 var type = mach_port_type_t()
                 try Mach.call(mach_port_type(self.owningTask.name, self.name, &type))
-                var rights: Mach.PortRights = []
-                for right in Mach.PortRights.allCases {
-                    // `mach_port_type_t` is a bitfield for the rights
-                    if type & 1 << (right.rawValue + 16) != 0 {
-                        rights.insert(right)
-                    }
-                }
-                return rights
+                // The type can also have bits that aren't rights (like `MACH_PORT_TYPE_DNREQUEST`), so we
+                // only keep the bits for known rights.
+                let allRights = Mach.PortRights.allCases.reduce(Mach.PortRights()) { $0.union($1) }
+                return Mach.PortRights(rawValue: type).intersection(allRights)
             }
         }
 
@@ -251,21 +291,6 @@ extension Mach.Port: Equatable {
     /// Compares two ports.
     public static func == (lhs: Mach.Port, rhs: Mach.Port) -> Bool {
         return lhs.name == rhs.name && lhs.rawOwningTask == rhs.rawOwningTask
-    }
-
-    /// Compares a port to a port name.
-    public static func == (lhs: Mach.Port, rhs: mach_port_name_t) -> Bool {
-        return lhs.name == rhs
-    }
-
-    /// Compares a port name to a port.
-    public static func == (lhs: mach_port_name_t, rhs: Mach.Port) -> Bool {
-        return lhs == rhs.name
-    }
-
-    /// Compares two ports.
-    public static func != (lhs: Mach.Port, rhs: Mach.Port) -> Bool {
-        return !(lhs == rhs)
     }
 }
 
@@ -369,7 +394,7 @@ extension Mach.Port: Hashable {
     /// Hashes the port.
     public func hash(into hasher: inout Hasher) {
         hasher.combine(self.name)
-        hasher.combine(self.owningTask)
+        hasher.combine(self.rawOwningTask)
     }
 }
 
