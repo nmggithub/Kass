@@ -97,8 +97,10 @@ extension BSD {
             .receipt,
             .dispatch,
             .userDataSpecific,
-            .disaptch2,
+            .dispatch2,
             .vanished,
+            .eof,
+            .error,
         ]
 
         // Actions
@@ -115,28 +117,12 @@ extension BSD {
         public static let userDataSpecific = Self(
             name: "userDataSpecific", rawValue: UInt16(EV_UDATA_SPECIFIC)
         )
-        public static let disaptch2 = Self(name: "dispatch2", rawValue: UInt16(EV_DISPATCH2))
+        public static let dispatch2 = Self(name: "dispatch2", rawValue: UInt16(EV_DISPATCH2))
         public static let vanished = Self(name: "vanished", rawValue: UInt16(EV_VANISHED))
-    }
 
-    /// A returned value for a kevent.
-    public struct KEventReturnedValues: KassHelpers.NamedOptionEnum {
-        public var name: String?
-        public let rawValue: Int32
-
-        public init(name: String?, rawValue: Int32) {
-            self.name = name
-            self.rawValue = rawValue
-        }
-
-        public static let allCases: [Self] = [
-            .error,
-            .eof,
-        ]
-
-        public static let error = Self(name: "error", rawValue: EV_ERROR)
-        public static let eof = Self(name: "eof", rawValue: EV_EOF)
-
+        // Returned values
+        public static let eof = Self(name: "eof", rawValue: UInt16(EV_EOF))
+        public static let error = Self(name: "error", rawValue: UInt16(EV_ERROR))
     }
 }
 
@@ -282,7 +268,7 @@ extension BSD {
             registeringEvents changes: [kevent]? = nil,
             retrievingEventsOfCount requestedRetrieveCount: Int32 = 0,
             timeout: timespec? = nil
-        ) throws -> [kevent]? {
+        ) throws -> [kevent] {
             var events: [kevent] = .init(
                 repeating: Darwin.kevent(), count: Int(requestedRetrieveCount)
             )
@@ -304,7 +290,7 @@ extension BSD {
                     timeoutPointer
                 )
             )
-            return actualRetrieveCount > 0 ? Array(events.prefix(Int(actualRetrieveCount))) : nil
+            return Array(events.prefix(Int(actualRetrieveCount)))
         }
 
         /// Registers and/or retrieves events for the kqueue.
@@ -314,7 +300,7 @@ extension BSD {
             retrievingEventsOfCount requestedRetrieveCount: Int32 = 0,
             flags: UInt32 = 0,
             timeout: timespec? = nil
-        ) throws -> [kevent64_s]? {
+        ) throws -> [kevent64_s] {
             var events: [kevent64_s] = .init(
                 repeating: kevent64_s(), count: Int(requestedRetrieveCount))
             let timeoutPointer: UnsafeMutablePointer<timespec>? =
@@ -336,77 +322,75 @@ extension BSD {
                     timeoutPointer
                 )
             )
-            return actualRetrieveCount > 0 ? Array(events.prefix(Int(actualRetrieveCount))) : nil
+            return Array(events.prefix(Int(actualRetrieveCount)))
         }
 
         /// Registers and/or retrieves events for the kqueue.
+        /// - Parameters:
+        ///   - dataOut: A buffer for extra data that filters can return (for example, Mach messages received
+        ///   with `EVFILT_MACHPORT`). Events refer to their data by its address in this buffer (in `ext[0]`),
+        ///   so it must stay valid for as long as those addresses are used.
+        /// - Returns: The retrieved events, and the space left in `dataOut` (the kernel's `data_available`).
+        /// Without `KEVENT_FLAG_STACK_DATA`, the data is at the start of the buffer; with it, it's at the end.
         @discardableResult
         public func eventQOS(
             _ changes: [kevent_qos_s]? = nil,
             retrievingEventsOfCount requestedRetrieveCount: Int32 = 0,
+            dataOut: UnsafeMutableRawBufferPointer? = nil,
             flags: UInt32 = 0
-        ) throws -> (events: [kevent_qos_s]?, data: Data) {
+        ) throws -> (events: [kevent_qos_s], dataAvailable: Int) {
             var events: [kevent_qos_s] = .init(
                 repeating: kevent_qos_s(), count: Int(requestedRetrieveCount))
-            var dataOut = Data(capacity: size_t.max)
-            let (dataOutSize, actualRetrieveCount) =
-                try dataOut.withUnsafeMutableBytes { bytes in
-                    var dataSize = size_t(bytes.count)
-                    let actualRetrieveCount = try BSDCore.BSD.call(
-                        KassC.kevent_qos(
-                            self.rawValue,
-                            changes,
-                            Int32(changes?.count ?? 0),
-                            &events,
-                            Int32(events.count),
-                            bytes.baseAddress,
-                            &dataSize,
-                            flags
-                        )
+            var dataAvailable = size_t(dataOut?.count ?? 0)
+            let actualRetrieveCount = try BSDCore.BSD.call(
+                dataOut != nil
+                    ? KassC.kevent_qos(
+                        self.rawValue, changes, Int32(changes?.count ?? 0), &events,
+                        Int32(events.count), dataOut!.baseAddress, &dataAvailable, flags
                     )
-                    return (dataSize, actualRetrieveCount)
-                }
+                    : KassC.kevent_qos(
+                        self.rawValue, changes, Int32(changes?.count ?? 0), &events,
+                        Int32(events.count), nil, nil, flags
+                    )
+            )
             return (
-                events: actualRetrieveCount > 0
-                    ? Array(events.prefix(Int(actualRetrieveCount))) : nil,
-                data: dataOut.prefix(dataOutSize)
+                events: Array(events.prefix(Int(actualRetrieveCount))),
+                dataAvailable: Int(dataAvailable)
             )
         }
 
         /// Registers and/or retrieves events for the kqueue with a given ID.
+        /// - Parameters:
+        ///   - dataOut: A buffer for extra data that filters can return (for example, Mach messages received
+        ///   with `EVFILT_MACHPORT`). Events refer to their data by its address in this buffer (in `ext[0]`),
+        ///   so it must stay valid for as long as those addresses are used.
+        /// - Returns: The retrieved events, and the space left in `dataOut` (the kernel's `data_available`).
+        /// Without `KEVENT_FLAG_STACK_DATA`, the data is at the start of the buffer; with it, it's at the end.
         @discardableResult
         public static func eventID(
             _ changes: [kevent_qos_s]? = nil,
             forKQueueWithID id: kqueue_id_t,
             retrievingEventsOfCount retrieveCount: Int32 = 0,
+            dataOut: UnsafeMutableRawBufferPointer? = nil,
             flags: UInt32 = 0
-        ) throws -> (events: [kevent_qos_s]?, data: Data) {
+        ) throws -> (events: [kevent_qos_s], dataAvailable: Int) {
             var events: [kevent_qos_s] = .init(repeating: kevent_qos_s(), count: Int(retrieveCount))
-            var dataOut = Data(capacity: size_t.max)
-            let (dataOutSize, actualRetrieveCount) =
-                try dataOut.withUnsafeMutableBytes { bytes in
-                    var dataSize = size_t(bytes.count)
-                    let actualRetrieveCount = try BSDCore.BSD.call(
-                        KassC.kevent_id(
-                            id,
-                            changes,
-                            Int32(changes?.count ?? 0),
-                            &events,
-                            Int32(events.count),
-                            bytes.baseAddress,
-                            &dataSize,
-                            flags
-                        )
+            var dataAvailable = size_t(dataOut?.count ?? 0)
+            let actualRetrieveCount = try BSDCore.BSD.call(
+                dataOut != nil
+                    ? KassC.kevent_id(
+                        id, changes, Int32(changes?.count ?? 0), &events, Int32(events.count),
+                        dataOut!.baseAddress, &dataAvailable, flags
                     )
-                    return (dataSize, actualRetrieveCount)
-                }
+                    : KassC.kevent_id(
+                        id, changes, Int32(changes?.count ?? 0), &events, Int32(events.count),
+                        nil, nil, flags
+                    )
+            )
             return (
-                events: actualRetrieveCount > 0
-                    ? Array(events.prefix(Int(actualRetrieveCount))) : nil,
-                data: dataOut.prefix(dataOutSize)
+                events: Array(events.prefix(Int(actualRetrieveCount))),
+                dataAvailable: Int(dataAvailable)
             )
         }
-
-        deinit { close(self.rawValue) }
     }
 }
