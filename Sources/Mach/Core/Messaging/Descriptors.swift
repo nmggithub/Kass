@@ -214,7 +214,7 @@ extension mach_msg_ool_descriptor_t: Mach.MessageDescriptor {
         data: Data?, copyOption: Mach.OOLDescriptorCopyOption = .virtual,
         deallocateOnSend: Bool = false, volatile: Bool = false
     ) throws {
-        guard let actualData = data else {
+        guard let actualData = data, !actualData.isEmpty else {
             self.init(
                 address: nil,
                 deallocate: deallocateOnSend ? 1 : 0,
