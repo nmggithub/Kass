@@ -1,4 +1,5 @@
 import Darwin.Mach
+import Foundation
 
 /// Adds mathematical helpers for `mach_timespec`.
 extension mach_timespec:
@@ -24,7 +25,7 @@ extension mach_timespec:
         case nanoseconds < 0:
             mach_timespec(
                 tv_sec: seconds - 1,
-                tv_nsec: clock_res_t(UInt64(nanoseconds) + NSEC_PER_SEC)
+                tv_nsec: nanoseconds + clock_res_t(NSEC_PER_SEC)
             )
         default: fatalError("Unreachable!")
         }
@@ -50,57 +51,12 @@ extension mach_timespec:
     public static var zero: mach_timespec { .init(tv_sec: 0, tv_nsec: 0) }
 }
 
+@available(macOS 13.0, iOS 16.0, *)
 extension Mach.Clock: Clock, @unchecked Sendable {
-    public struct Duration: DurationProtocol {
-        public let value: mach_timespec
-
-        public init(_ value: mach_timespec) { self.value = value }
-
-        public static func - (lhs: Self, rhs: Self) -> Self { Self(lhs.value - rhs.value) }
-
-        public static func + (lhs: Self, rhs: Self) -> Self { Self(lhs.value + rhs.value) }
-
-        public static func / (lhs: Self, rhs: Int) -> Self {
-            let doubleValue = lhs / Self(mach_timespec(tv_sec: UInt32(rhs), tv_nsec: 0))
-            let seconds = UInt32(doubleValue)
-            let nanoseconds = (doubleValue - Double(seconds)) * Double(NSEC_PER_SEC)
-            return .init(mach_timespec(tv_sec: seconds, tv_nsec: clock_res_t(nanoseconds)))
-        }
-
-        public static func / (lhs: Self, rhs: Self) -> Double {
-            guard rhs != Self.zero else { fatalError("Division by zero!") }
-            let seconds = Double(lhs.value.tv_sec) / Double(rhs.value.tv_sec)
-            let nanoseconds = Double(lhs.value.tv_nsec) / Double(rhs.value.tv_nsec)
-            return seconds + (nanoseconds / Double(NSEC_PER_SEC))
-
-        }
-
-        public static func * (lhs: Self, rhs: Int) -> Self {
-            let (seconds, secondsOverflowed) = lhs.value.tv_sec.multipliedReportingOverflow(
-                by: UInt32(rhs))
-            guard !secondsOverflowed else { fatalError("Overflow!") }
-            let nanoseconds = Int(lhs.value.tv_nsec) * rhs
-            let overflowedSeconds = UInt64(nanoseconds) / NSEC_PER_SEC
-            let actualSeconds = UInt64(seconds) + overflowedSeconds
-            guard actualSeconds <= UInt64(UInt32.max) else { fatalError("Overflow!") }
-            let actualNanoseconds = UInt64(nanoseconds) % NSEC_PER_SEC
-            guard actualNanoseconds <= UInt64(clock_res_t.max) else { fatalError("Overflow!") }
-            return .init(
-                mach_timespec(
-                    tv_sec: UInt32(actualSeconds),
-                    tv_nsec: clock_res_t(actualNanoseconds)
-                )
-            )
-        }
-
-        public static func < (lhs: Self, rhs: Self) -> Bool { lhs.value < rhs.value }
-
-        public static var zero: Self { .init(mach_timespec(tv_sec: 0, tv_nsec: 0)) }
-
-        public static func == (lhs: Self, rhs: Self) -> Bool { lhs.value == rhs.value }
-
-        public static func != (lhs: Self, rhs: Self) -> Bool { lhs.value != rhs.value }
-    }
+    /// A duration on the clock.
+    /// - Note: Mach has no signed duration type (`mach_timespec` can't be negative, and `clock_res_t` only holds
+    /// about 2 seconds), so this is Swift's own duration type.
+    public typealias Duration = Swift.Duration
 
     public struct Instant: InstantProtocol, Comparable {
 
@@ -108,18 +64,27 @@ extension Mach.Clock: Clock, @unchecked Sendable {
 
         public init(_ value: mach_timespec) { self.value = value }
 
-        public typealias Duration = Mach.Clock.Duration
+        public typealias Duration = Swift.Duration
+
+        /// The instant as a number of nanoseconds.
+        private var nanoseconds: Int64 {
+            Int64(self.value.tv_sec) * Int64(NSEC_PER_SEC) + Int64(self.value.tv_nsec)
+        }
 
         public static func < (lhs: Mach.Clock.Instant, rhs: Mach.Clock.Instant) -> Bool {
             lhs.value < rhs.value
         }
 
         public func advanced(by duration: Duration) -> Instant {
-            Instant(self.value + duration.value)
+            let (seconds, nanoseconds) = (self.nanoseconds + duration.machNanoseconds)
+                .quotientAndRemainder(dividingBy: Int64(NSEC_PER_SEC))
+            // This traps if the result is before zero or too far in the future for a `mach_timespec`.
+            return Instant(
+                mach_timespec(tv_sec: UInt32(seconds), tv_nsec: clock_res_t(nanoseconds)))
         }
 
         public func duration(to other: Self) -> Duration {
-            Duration(other.value) - Duration(self.value)
+            .nanoseconds(other.nanoseconds - self.nanoseconds)
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -138,9 +103,7 @@ extension Mach.Clock: Clock, @unchecked Sendable {
     /// attribute is basically deprecated. Given that the resolution cannot change, this should be fine.
     public var minimumResolution: Duration {
         let nanoseconds: clock_res_t = try! self.clockAttributes.get(.resolution)
-        let (seconds, remainder) = nanoseconds.quotientAndRemainder(
-            dividingBy: clock_res_t(NSEC_PER_SEC))
-        return .init(mach_timespec(tv_sec: UInt32(seconds), tv_nsec: remainder))
+        return .nanoseconds(Int64(nanoseconds))
     }
 
     /// ***Unsafe.*** Sleeps until a given time.
@@ -152,6 +115,7 @@ extension Mach.Clock: Clock, @unchecked Sendable {
     }
 }
 
+@available(macOS 13.0, iOS 16.0, *)
 extension Mach.Alarm {
     /// Sets an alarm to ring at a given time.
     public static func allocate(
@@ -166,6 +130,19 @@ extension Mach.Alarm {
         name: mach_port_name_t? = nil,
         onClock clock: Mach.Clock, after duration: Mach.Clock.Duration
     ) throws -> Self {
-        try Self.allocate(name: name, onClock: clock, time: duration.value, type: .relative)
+        // A relative alarm time can't be negative.
+        guard duration >= .zero else { throw MachError(.invalidValue) }
+        return try Self.allocate(
+            name: name, onClock: clock, time: duration.machTimespec, type: .relative
+        )
+    }
+}
+
+@available(macOS 13.0, iOS 16.0, *)
+extension Swift.Duration {
+    /// The duration as a number of nanoseconds (rounded toward zero).
+    fileprivate var machNanoseconds: Int64 {
+        let (seconds, attoseconds) = self.components
+        return seconds * Int64(NSEC_PER_SEC) + attoseconds / 1_000_000_000
     }
 }
