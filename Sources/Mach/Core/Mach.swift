@@ -111,3 +111,17 @@ extension Mach {
         }
     }
 }
+
+extension Mach {
+    /// Deallocates an array that the kernel returned out-of-line.
+    /// - Note: Arrays returned out-of-line by MIG calls (such as `task_threads`) are allocated in the calling task,
+    /// and the caller is responsible for deallocating them.
+    public static func deallocateOutOfLineArray<Element>(
+        _ array: UnsafeMutablePointer<Element>?, count: mach_msg_type_number_t
+    ) throws {
+        guard let array else { return }
+        try Mach.Task.current.vm.deallocate(
+            array, size: mach_vm_size_t(Int(count) * MemoryLayout<Element>.stride)
+        )
+    }
+}

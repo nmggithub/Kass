@@ -59,10 +59,11 @@ extension Mach {
         public var threads: [Mach.Thread] {
             get throws {
                 var threadList: thread_act_array_t?
-                var threadCount = mach_msg_type_number_t.max
+                var threadCount = mach_msg_type_number_t()
                 try Mach.call(task_threads(self.name, &threadList, &threadCount))
-                return (0..<Int(threadCount)).map {
-                    Mach.Thread(named: threadList![$0])
+                defer { try? Mach.deallocateOutOfLineArray(threadList, count: threadCount) }
+                return UnsafeBufferPointer(start: threadList, count: Int(threadCount)).map {
+                    Mach.Thread(named: $0)
                 }
             }
         }
@@ -70,20 +71,18 @@ extension Mach {
         /// The ports (really, port names) in the task's name space.
         public var ports: [Mach.Port] {
             get throws {
-                var namesCount = mach_msg_type_number_t.max
-                var names: mach_port_name_array_t? = mach_port_name_array_t.allocate(
-                    capacity: Int(namesCount)
-                )
+                var names: mach_port_name_array_t?
+                var namesCount = mach_msg_type_number_t()
                 // The types array is not used, but it is required by `mach_port_names`.
-                var typesCount = mach_msg_type_number_t.max
-                var types: mach_port_type_array_t? = mach_port_type_array_t.allocate(
-                    capacity: Int(typesCount)
-                )
+                var types: mach_port_type_array_t?
+                var typesCount = mach_msg_type_number_t()
                 try Mach.call(
                     mach_port_names(self.name, &names, &namesCount, &types, &typesCount)
                 )
-                return (0..<Int(namesCount)).map {
-                    Mach.Port(named: names![$0], inNameSpaceOf: self)
+                defer { try? Mach.deallocateOutOfLineArray(types, count: typesCount) }
+                defer { try? Mach.deallocateOutOfLineArray(names, count: namesCount) }
+                return UnsafeBufferPointer(start: names, count: Int(namesCount)).map {
+                    Mach.Port(named: $0, inNameSpaceOf: self)
                 }
             }
         }
@@ -131,14 +130,13 @@ extension Mach.Task {
     /// The task's stashed ports.
     public var stashedPorts: [Mach.Port] {
         get throws {
-            var portsCount = mach_msg_type_number_t.max
-            var ports: mach_port_array_t? = mach_port_array_t.allocate(
-                capacity: Int(portsCount)
-            )
+            var ports: mach_port_array_t?
+            var portsCount = mach_msg_type_number_t()
             try Mach.call(mach_ports_lookup(self.name, &ports, &portsCount))
             // The send rights are copied into the calling task's name space, not the target task's.
-            return (0..<Int(portsCount)).map {
-                Mach.Port(named: ports![$0], inNameSpaceOf: .current)
+            defer { try? Mach.deallocateOutOfLineArray(ports, count: portsCount) }
+            return UnsafeBufferPointer(start: ports, count: Int(portsCount)).map {
+                Mach.Port(named: $0, inNameSpaceOf: .current)
             }
         }
     }
@@ -185,9 +183,9 @@ extension Mach.Task {
         get throws {
             var info: ipc_info_space_t = ipc_info_space_t()
             var infoNameArray: ipc_info_name_array_t?
-            var infoNameCount = mach_msg_type_number_t.max
+            var infoNameCount = mach_msg_type_number_t()
             var infoTreeNameArray: ipc_info_tree_name_array_t?
-            var infoTreeNameCount = mach_msg_type_number_t.max
+            var infoTreeNameCount = mach_msg_type_number_t()
             try Mach.call(
                 mach_port_space_info(
                     self.name, &info,
@@ -195,14 +193,14 @@ extension Mach.Task {
                     &infoTreeNameArray, &infoTreeNameCount
                 )
             )
+            defer {
+                try? Mach.deallocateOutOfLineArray(infoTreeNameArray, count: infoTreeNameCount)
+            }
+            defer { try? Mach.deallocateOutOfLineArray(infoNameArray, count: infoNameCount) }
             return (
                 info,
-                infoNameArray != nil
-                    ? Array(0..<Int(infoNameCount)).map { infoNameArray![$0] }
-                    : [],
-                infoTreeNameArray != nil
-                    ? Array(0..<Int(infoTreeNameCount)).map { infoTreeNameArray![$0] }
-                    : []
+                Array(UnsafeBufferPointer(start: infoNameArray, count: Int(infoNameCount))),
+                Array(UnsafeBufferPointer(start: infoTreeNameArray, count: Int(infoTreeNameCount)))
             )
         }
     }

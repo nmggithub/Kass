@@ -292,19 +292,22 @@
             get throws {
                 // These are ignored by us, but required by the kernel call.
                 var names: mach_zone_name_array_t?
-                var nameCount = mach_msg_type_number_t.max
+                var nameCount = mach_msg_type_number_t()
                 var infos: mach_zone_info_array_t?
-                var infoCount = mach_msg_type_number_t.max
+                var infoCount = mach_msg_type_number_t()
 
                 var memoryInfos: mach_memory_info_array_t?
-                var memoryInfoCount = mach_msg_type_number_t.max
+                var memoryInfoCount = mach_msg_type_number_t()
                 try Mach.call(
                     mach_memory_info(
                         self.name, &names, &nameCount, &infos, &infoCount,
                         &memoryInfos, &memoryInfoCount
                     )
                 )
-                let rawInfos = (0..<Int(memoryInfoCount)).map { memoryInfos![$0] }
+                defer { try? Mach.deallocateOutOfLineArray(names, count: nameCount) }
+                defer { try? Mach.deallocateOutOfLineArray(infos, count: infoCount) }
+                defer { try? Mach.deallocateOutOfLineArray(memoryInfos, count: memoryInfoCount) }
+                let rawInfos = UnsafeBufferPointer(start: memoryInfos, count: Int(memoryInfoCount))
                 return rawInfos.map {
                     switch $0.infoType {
                     case .tag:

@@ -43,10 +43,11 @@ extension Mach.Host {
     public var processorSets: [Mach.ProcessorSet] {
         get throws {
             var processorSetList: processor_set_name_array_t?
-            var processorSetCount = mach_msg_type_number_t.max
+            var processorSetCount = mach_msg_type_number_t()
             try Mach.call(host_processor_sets(self.name, &processorSetList, &processorSetCount))
-            return (0..<Int(processorSetCount)).map {
-                Mach.ProcessorSet(named: processorSetList![$0], inHost: self)
+            defer { try? Mach.deallocateOutOfLineArray(processorSetList, count: processorSetCount) }
+            return UnsafeBufferPointer(start: processorSetList, count: Int(processorSetCount)).map {
+                Mach.ProcessorSet(named: $0, inHost: self)
             }
         }
     }

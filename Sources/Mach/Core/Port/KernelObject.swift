@@ -267,6 +267,7 @@ extension Mach {
             let descriptionPointer = UnsafeMutablePointer<CChar>.allocate(
                 capacity: Int(KOBJECT_DESCRIPTION_LENGTH)
             )
+            defer { descriptionPointer.deallocate() }
             try Mach.call(
                 mach_port_kobject_description_compat(
                     port.owningTask.name, port.name, &type, &objectAddress, descriptionPointer

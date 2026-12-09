@@ -32,19 +32,21 @@ extension Mach.Host {
     public var zones: [Mach.Zone] {
         get throws {
             var names: mach_zone_name_array_t?
-            var nameCount = mach_msg_type_number_t.max
+            var nameCount = mach_msg_type_number_t()
             var infos: mach_zone_info_array_t?
-            var infoCount = mach_msg_type_number_t.max
+            var infoCount = mach_msg_type_number_t()
 
             try Mach.call(mach_zone_info(self.name, &names, &nameCount, &infos, &infoCount))
+            defer { try? Mach.deallocateOutOfLineArray(names, count: nameCount) }
+            let zoneNames = UnsafeBufferPointer(start: names, count: Int(nameCount))
+            defer { try? Mach.deallocateOutOfLineArray(infos, count: infoCount) }
+            let zoneInfos = UnsafeBufferPointer(start: infos, count: Int(infoCount))
 
             guard nameCount == infoCount else { fatalError("Zone names and infos count mismatch!") }
 
-            return (0..<Int(infoCount)).map {
-                // It's not explicitly stated in the documentation, but the arrays should hopefully
-                // be the same length and represent the same zones in the same order.
-                Mach.Zone(name: names![$0], info: infos![$0])
-            }
+            // It's not explicitly stated in the documentation, but the arrays should hopefully
+            // be the same length and represent the same zones in the same order.
+            return zip(zoneNames, zoneInfos).map { Mach.Zone(name: $0, info: $1) }
         }
     }
 }

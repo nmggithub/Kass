@@ -7,10 +7,11 @@ extension Mach {
         public var tasks: [Mach.TaskControl] {
             get throws {
                 var taskList: task_array_t?
-                var taskCount = mach_msg_type_number_t.max
+                var taskCount = mach_msg_type_number_t()
                 try Mach.call(processor_set_tasks(self.name, &taskList, &taskCount))
-                return (0..<Int(taskCount)).map {
-                    Mach.TaskControl(named: taskList![$0])
+                defer { try? Mach.deallocateOutOfLineArray(taskList, count: taskCount) }
+                return UnsafeBufferPointer(start: taskList, count: Int(taskCount)).map {
+                    Mach.TaskControl(named: $0)
                 }
             }
         }
@@ -18,16 +19,17 @@ extension Mach {
         /// Gets the flavored task ports in the processor set.
         public func tasks(withFlavor flavor: Mach.TaskFlavor) throws -> [Mach.TaskFlavored] {
             var taskList: task_array_t?
-            var taskCount = mach_msg_type_number_t.max
+            var taskCount = mach_msg_type_number_t()
             try Mach.call(
                 processor_set_tasks_with_flavor(self.name, flavor.rawValue, &taskList, &taskCount)
             )
-            return (0..<Int(taskCount)).map {
+            defer { try? Mach.deallocateOutOfLineArray(taskList, count: taskCount) }
+            return UnsafeBufferPointer(start: taskList, count: Int(taskCount)).map {
                 return switch flavor {
-                case .control: Mach.TaskControl(named: taskList![$0])
-                case .read: Mach.TaskRead(named: taskList![$0])
-                case .inspect: Mach.TaskInspect(named: taskList![$0])
-                case .name: Mach.TaskName(named: taskList![$0])
+                case .control: Mach.TaskControl(named: $0)
+                case .read: Mach.TaskRead(named: $0)
+                case .inspect: Mach.TaskInspect(named: $0)
+                case .name: Mach.TaskName(named: $0)
                 default: fatalError("Unknown task flavor: \(flavor.rawValue)")
                 }
             }
@@ -61,10 +63,11 @@ extension Mach.ProcessorSetControl {
     public var threads: [Mach.Thread] {
         get throws {
             var threadList: thread_array_t?
-            var threadCount = mach_msg_type_number_t.max
+            var threadCount = mach_msg_type_number_t()
             try Mach.call(processor_set_threads(self.name, &threadList, &threadCount))
-            return (0..<Int(threadCount)).map {
-                Mach.Thread(named: threadList![$0])
+            defer { try? Mach.deallocateOutOfLineArray(threadList, count: threadCount) }
+            return UnsafeBufferPointer(start: threadList, count: Int(threadCount)).map {
+                Mach.Thread(named: $0)
             }
         }
     }

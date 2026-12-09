@@ -6,16 +6,15 @@ extension Mach {
         /// The ports in the port set.
         public var ports: Set<Mach.Port> {
             get throws {
-                var namesCount = mach_msg_type_number_t.max
-                var names: mach_port_name_array_t? = mach_port_name_array_t.allocate(
-                    capacity: Int(namesCount)
-                )
+                var names: mach_port_name_array_t?
+                var namesCount = mach_msg_type_number_t()
                 try Mach.call(
                     mach_port_get_set_status(self.owningTask.name, self.name, &names, &namesCount)
                 )
+                defer { try? Mach.deallocateOutOfLineArray(names, count: namesCount) }
                 return Set(
-                    (0..<Int(namesCount)).map {
-                        Mach.Port(named: names![$0], inNameSpaceOf: self.owningTask)
+                    UnsafeBufferPointer(start: names, count: Int(namesCount)).map {
+                        Mach.Port(named: $0, inNameSpaceOf: self.owningTask)
                     }
                 )
             }

@@ -18,9 +18,10 @@ extension Mach.Host {
     public var lockGroupInfos: [lockgroup_info] {
         get throws {
             var lockGroupInfoArray: lockgroup_info_array_t?
-            var lockGroupCount = mach_msg_type_number_t.max
+            var lockGroupCount = mach_msg_type_number_t()
             try Mach.call(host_lockgroup_info(self.name, &lockGroupInfoArray, &lockGroupCount))
-            return (0..<Int(lockGroupCount)).map { index in lockGroupInfoArray![index] }
+            defer { try? Mach.deallocateOutOfLineArray(lockGroupInfoArray, count: lockGroupCount) }
+            return Array(UnsafeBufferPointer(start: lockGroupInfoArray, count: Int(lockGroupCount)))
         }
     }
 }

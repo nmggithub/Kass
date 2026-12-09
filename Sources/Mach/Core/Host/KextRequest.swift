@@ -67,6 +67,8 @@
         /// Performs a kext request.
         /// - Warning: This function is a very low-level around the `kext_request` function, and should only
         /// be used if specific functionality is required. Otherwise, use the higher-level wrappers.
+        /// - Important: The kernel allocates the response and log buffers in the calling task. The caller is
+        /// responsible for deallocating any it asks for (for example, with ``Mach/VirtualMemoryManager/deallocate(_:size:)``).
         public func kextRequest(
             _ request: UnsafeRawBufferPointer,
             logSpec: OSKextLogSpec = 0,
@@ -89,6 +91,19 @@
                     &logDataPointer, &logDataCount, &actualReturn
                 )
             )
+
+            // The kernel allocates both buffers in the calling task. If the caller didn't ask for one, nobody else
+            // can deallocate it.
+            if responsePointer == nil {
+                try? Mach.deallocateOutOfLineArray(
+                    UnsafeMutablePointer<UInt8>(bitPattern: responseAddress), count: responseCount
+                )
+            }
+            if logsPointer == nil {
+                try? Mach.deallocateOutOfLineArray(
+                    UnsafeMutablePointer<UInt8>(bitPattern: logDataPointer), count: logDataCount
+                )
+            }
 
             if throwOnInnerFailure { try Mach.call(actualReturn) }
 
@@ -120,6 +135,13 @@
                 let actualResponse = response,
                 let baseAddress = actualResponse.baseAddress
             else { return nil }
+            defer {
+                try? Mach.deallocateOutOfLineArray(
+                    UnsafeMutablePointer<UInt8>(
+                        mutating: baseAddress.assumingMemoryBound(to: UInt8.self)),
+                    count: mach_msg_type_number_t(actualResponse.count)
+                )
+            }
             let responseData = Data(
                 bytes: baseAddress, count: actualResponse.count - 1  // Exclude the null terminator.
             )
