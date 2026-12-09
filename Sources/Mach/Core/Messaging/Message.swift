@@ -37,10 +37,8 @@ extension Mach {
 
         /// The size of the message buffer.
         internal var bufferSize: Int {
-            MemoryLayout<mach_msg_header_t>.size
-                + self.bodySize
-                + self.payloadSize
-                + MemoryLayout<mach_msg_max_trailer_t>.size
+            // The trailer starts after the message is padded to its alignment, which `sendSize` includes.
+            Int(self.sendSize) + MemoryLayout<mach_msg_max_trailer_t>.size
         }
 
         /// Allocates a message buffer, serializes it with the message contents, and returns a header pointer.
@@ -145,9 +143,25 @@ extension Mach {
                 }
             deserializingPointer += self.payloadSize
 
-            // Read the trailer.
-            // TODO: Determine if the trailer is always present.
-            self.trailer = deserializingPointer.load(as: mach_msg_max_trailer_t.self)
+            // Read the trailer. The kernel places it after the message, aligned like `round_msg` in XNU, and only writes
+            // as many bytes as the receive options requested, which it records in `msgh_trailer_size`. A buffer without a
+            // trailer (like a serialized message without one) has a zero size here.
+            deserializingPointer = deserializingPointer.alignedUp(toMultipleOf: Self.alignment)
+            let trailerSize = Int(
+                deserializingPointer.load(as: mach_msg_trailer_t.self).msgh_trailer_size)
+            if trailerSize == 0 {
+                self.trailer = nil
+            } else {
+                var trailer = mach_msg_max_trailer_t()
+                withUnsafeMutableBytes(of: &trailer) {
+                    $0.copyMemory(
+                        from: UnsafeRawBufferPointer(
+                            start: deserializingPointer, count: min(trailerSize, $0.count)
+                        )
+                    )
+                }
+                self.trailer = trailer
+            }
         }
 
         /// Creates a message with a set of descriptors and a payload.

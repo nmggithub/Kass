@@ -402,8 +402,12 @@ extension Mach.Voucher {
         // extracting one recipe (not an array), but we have to work with it.
         var size = mach_voucher_attr_raw_recipe_size_t(MACH_VOUCHER_ATTR_MAX_RAW_RECIPE_ARRAY_SIZE)
         let rawRecipe = mach_voucher_attr_raw_recipe_t.allocate(capacity: Int(size))
-        defer { rawRecipe.deallocate() }
-        try Mach.call(mach_voucher_extract_attr_recipe(self.name, key.rawValue, rawRecipe, &size))
+        do {
+            try Mach.call(mach_voucher_extract_attr_recipe(self.name, key.rawValue, rawRecipe, &size))
+        } catch {
+            rawRecipe.deallocate()
+            throw error
+        }
         return rawRecipe.withMemoryRebound(to: mach_voucher_attr_recipe_data_t.self, capacity: 1) {
             $0
         }
@@ -421,7 +425,12 @@ extension Mach.Voucher {
             let rawArray = mach_voucher_attr_raw_recipe_array_t.allocate(
                 capacity: Int(size)
             )
-            try Mach.call(mach_voucher_extract_all_attr_recipes(self.name, rawArray, &size))
+            do {
+                try Mach.call(mach_voucher_extract_all_attr_recipes(self.name, rawArray, &size))
+            } catch {
+                rawArray.deallocate()
+                throw error
+            }
             var recipes: [Mach.VoucherAttributeRecipe] = []
             var sizeRemaining = size
             var rawRecipePointer = rawArray

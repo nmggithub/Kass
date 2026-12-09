@@ -207,10 +207,13 @@ extension mach_msg_ool_descriptor_t: Mach.MessageDescriptor {
     }
 
     /// Creates a new OOL descriptor.
+    /// - Important: The data is copied into a new virtual memory allocation in the current task, which the descriptor
+    /// points to. If `deallocateOnSend` is false, deallocating it (with `vm_deallocate`) is the responsibility of the
+    /// caller. If it's true, the kernel deallocates it when the message is sent.
     public init(
         data: Data?, copyOption: Mach.OOLDescriptorCopyOption = .virtual,
         deallocateOnSend: Bool = false, volatile: Bool = false
-    ) {
+    ) throws {
         guard let actualData = data else {
             self.init(
                 address: nil,
@@ -224,8 +227,18 @@ extension mach_msg_ool_descriptor_t: Mach.MessageDescriptor {
             )
             return
         }
+        // The descriptor needs memory that outlives this call, and that the kernel can unmap when deallocating on send
+        // (it removes the whole page range from the task), so we can't point it at the data's own storage.
+        var pointer: UnsafeRawPointer? = nil
+        try Mach.Task.current.vm.allocate(
+            &pointer, size: mach_vm_size_t(actualData.count), flags: .anywhere
+        )
+        let address = UnsafeMutableRawPointer(mutating: pointer)
+        actualData.copyBytes(
+            to: UnsafeMutableRawBufferPointer(start: address, count: actualData.count)
+        )
         self.init(
-            address: UnsafeMutableRawPointer(mutating: (actualData as NSData).bytes),
+            address: address,
             deallocate: deallocateOnSend ? 1 : 0,
             copy: copyOption.rawValue,
             pad1: 0,
@@ -446,10 +459,10 @@ extension Mach.MessageDescriptor where Self == mach_msg_ool_descriptor_t {
     static func ool(
         _ data: Data, copyOption: Mach.OOLDescriptorCopyOption = .virtual,
         deallocateOnSend: Bool = false, volatile: Bool = false
-    )
+    ) throws
         -> mach_msg_ool_descriptor_t
     {
-        mach_msg_ool_descriptor_t(
+        try mach_msg_ool_descriptor_t(
             data: data, copyOption: copyOption, deallocateOnSend: deallocateOnSend,
             volatile: volatile
         )

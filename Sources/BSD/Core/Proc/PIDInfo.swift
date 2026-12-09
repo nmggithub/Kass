@@ -478,43 +478,35 @@
                 get throws { try self.info(flavor: .threadSchedulingInfo) }
             }
 
-            /// Thread counts for the process.
-            public var threadCounts: proc_threadcounts {
-                get throws {
-                    let numberOfPerformanceLevels = try BSD.sysctl("hw.nperflevels")
-                        .withUnsafeBytes { $0.load(as: Int32.self) }
-                    let dataSize =
-                        MemoryLayout<proc_threadcounts>.size
-                        + (Int(numberOfPerformanceLevels)
-                            * MemoryLayout<proc_threadcounts_data>.size)
-                    var buffer = Data(repeating: 0, count: dataSize)
-                    let returnedSize = try self.info(flavor: .threadCounts, buffer: &buffer)
-                    return buffer.prefix(Int(returnedSize)).withUnsafeBytes {
-                        $0.load(as: proc_threadcounts.self)
+            /// Gets the counters for a thread in the process, one for each performance level it ran on.
+            /// - Note: The kernel returns a `proc_threadcounts` header followed by a variable-length array of
+            /// `proc_threadcounts_data`, sized by the `hw.nperflevels` sysctl. `ptc_len` is the number of elements in
+            /// the array.
+            public func threadCounts(forThreadID threadID: UInt64) throws
+                -> [proc_threadcounts_data]
+            {
+                let numberOfPerformanceLevels = try BSD.sysctl("hw.nperflevels")
+                    .withUnsafeBytes { $0.load(as: Int32.self) }
+                let headerSize = MemoryLayout<proc_threadcounts>.size
+                let elementStride = MemoryLayout<proc_threadcounts_data>.stride
+                var buffer = Data(
+                    repeating: 0, count: headerSize + Int(numberOfPerformanceLevels) * elementStride
+                )
+                let returnedSize = Int(
+                    try self.info(flavor: .threadCounts, arg: threadID, buffer: &buffer)
+                )
+                return buffer.withUnsafeBytes { bytes in
+                    let count = min(
+                        Int(bytes.loadUnaligned(as: proc_threadcounts.self).ptc_len),
+                        max(returnedSize - headerSize, 0) / elementStride
+                    )
+                    return (0..<count).map {
+                        bytes.loadUnaligned(
+                            fromByteOffset: headerSize + $0 * elementStride,
+                            as: proc_threadcounts_data.self
+                        )
                     }
                 }
-            }
-        }
-    }
-
-    extension proc_threadcounts {
-        public var ptc_counts: [proc_threadcounts_data] {
-            return withUnsafeBytes(of: self) {
-                bufferPointer in
-                guard let baseAddress = bufferPointer.baseAddress
-                else { return [] }
-                // There is a variable array at the end of the struct. Thankfully, it does not contribute
-                // to the size, so we can just advance the pointer by the size to get to the start of the
-                // array.
-                let arrayPointer = UnsafeRawPointer(
-                    baseAddress.advanced(by: MemoryLayout<proc_threadcounts>.size)
-                ).assumingMemoryBound(to: proc_threadcounts_data.self)
-                return Array(
-                    UnsafeBufferPointer(
-                        start: arrayPointer,
-                        count: Int(self.ptc_len)  // This is probably the count of the array, but it's not clear.
-                    )
-                )
             }
         }
     }

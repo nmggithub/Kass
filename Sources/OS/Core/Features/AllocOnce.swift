@@ -150,20 +150,18 @@ extension OS {
     /// A table of once-allocated memory.
     @MainActor
     public struct _AllocOnceTable {
-        public static var rawTable = _os_alloc_once_table
+        /// The system's table of allocation slots (`_os_alloc_once_table`), which has `OS_ALLOC_ONCE_KEY_MAX` slots.
+        /// - Note: This is the table itself, not a copy, so reads and writes go to the system's slots. It's looked up
+        /// by name because Swift imports the C array as a tuple value, and copying that value would give a stale table.
+        public static let table: UnsafeMutablePointer<_AllocOnceSlot> = dlsym(
+            UnsafeMutableRawPointer(bitPattern: -2),  // `RTLD_DEFAULT`
+            "_os_alloc_once_table"
+        )!.assumingMemoryBound(to: _AllocOnceSlot.self)
 
         /// Returns an allocation slot (pointer) for the given key.
         public static subscript(key: AllocOnceKey) -> UnsafeMutablePointer<_AllocOnceSlot>? {
-            withUnsafeMutableBytes(of: &rawTable) { (ptr: UnsafeMutableRawBufferPointer) in
-                guard
-                    key.rawValue < AllocOnceKey.max.rawValue,
-                    let tableAsPointer =
-                        ptr.baseAddress?.assumingMemoryBound(to: _AllocOnceSlot.self)
-                else { return nil }
-                return
-                    tableAsPointer
-                    .advanced(by: Int(key.rawValue))
-            }
+            guard key.rawValue < AllocOnceKey.max.rawValue else { return nil }
+            return table.advanced(by: Int(key.rawValue))
         }
     }
 }

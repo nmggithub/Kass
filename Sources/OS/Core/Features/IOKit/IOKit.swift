@@ -423,6 +423,9 @@
             }
 
             /// Calls a method on the connection with the given selector and operands.
+            /// - Important: Deallocating the returned structure is the responsibility of the caller. For variable-size
+            /// output (`kIOConnectMethodVarOutputSize`), it was allocated by the kernel and must be deallocated with
+            /// `vm_deallocate`. Otherwise, it must be deallocated with `deallocate()`.
             @discardableResult
             public func callMethod(
                 selector: UInt32,
@@ -441,6 +444,7 @@
                     ? UnsafeMutablePointer<UInt64>.allocate(
                         capacity: Int(expectedOutputScalarsCount))
                     : nil
+                defer { outputScalarsPointer?.deallocate() }  // The scalars are copied into the returned array.
                 let outputStructurePointer: UnsafeMutableRawPointer? =
                     expectedOutputStructureSize > 0
                     ? UnsafeMutableRawPointer.allocate(
@@ -448,29 +452,45 @@
                         alignment: expectedStructureAlignment
                     )
                     : expectedOutputStructureSize == kIOConnectMethodVarOutputSize
+                        // For variable-size output, IOKit writes the address of the output (which it allocates) into
+                        // the buffer we pass, so we only need space for a pointer.
                         ? UnsafeMutableRawPointer(
-                            UnsafeMutablePointer<UnsafeRawPointer>.allocate(capacity: 1)
+                            UnsafeMutablePointer<UnsafeMutableRawPointer?>.allocate(capacity: 1)
                         )
                         : nil
-                try Mach.call(
-                    IOConnectCallMethod(
-                        self.name,
-                        selector,
-                        input.scalars,
-                        UInt32(input.scalars?.count ?? 0),
-                        input.structure?.baseAddress,
-                        input.structure?.count ?? 0,
-                        outputScalarsPointer,
-                        &outputScalarsCount,
-                        outputStructurePointer,
-                        &outputStructureSize
+                let isVariableSizeOutput =
+                    expectedOutputStructureSize == kIOConnectMethodVarOutputSize
+                defer { if isVariableSizeOutput { outputStructurePointer?.deallocate() } }
+                do {
+                    try Mach.call(
+                        IOConnectCallMethod(
+                            self.name,
+                            selector,
+                            input.scalars,
+                            UInt32(input.scalars?.count ?? 0),
+                            input.structure?.baseAddress,
+                            input.structure?.count ?? 0,
+                            outputScalarsPointer,
+                            &outputScalarsCount,
+                            outputStructurePointer,
+                            &outputStructureSize
+                        )
                     )
-                )
+                } catch {
+                    if !isVariableSizeOutput { outputStructurePointer?.deallocate() }
+                    throw error
+                }
+                // Variable-size output is out-of-line memory that the kernel allocated in our task. Otherwise, it's the
+                // buffer we allocated.
+                let outputStructure =
+                    isVariableSizeOutput
+                    ? outputStructurePointer?.load(as: UnsafeMutableRawPointer?.self)
+                    : outputStructurePointer
                 return IOConnectMethodOperands(
                     scalars: outputScalarsPointer.map {
                         Array(UnsafeBufferPointer(start: $0, count: Int(outputScalarsCount)))
                     },
-                    structure: outputStructurePointer.map {
+                    structure: outputStructure.map {
                         UnsafeRawBufferPointer(start: $0, count: outputStructureSize)
                     }
                 )
@@ -497,6 +517,7 @@
                     ? UnsafeMutablePointer<UInt64>.allocate(
                         capacity: Int(expectedOutputScalarsCount))
                     : nil
+                defer { outputScalarsPointer?.deallocate() }  // The scalars are copied into the returned array.
                 let outputStructurePointer: UnsafeMutableRawPointer? =
                     expectedOutputStructureSize > 0
                     ? UnsafeMutableRawPointer.allocate(
@@ -505,23 +526,28 @@
                     )
                     : nil
                 var referenceArgs = references.map { UInt64(UInt(bitPattern: $0)) }
-                try Mach.call(
-                    IOConnectCallAsyncMethod(
-                        self.name,
-                        selector,
-                        wakePort.name,
-                        &referenceArgs,
-                        UInt32(referenceArgs.count),
-                        input.scalars,
-                        UInt32(input.scalars?.count ?? 0),
-                        input.structure?.baseAddress,
-                        input.structure?.count ?? 0,
-                        outputScalarsPointer,
-                        &outputScalarsCount,
-                        outputStructurePointer,
-                        &outputStructureSize
+                do {
+                    try Mach.call(
+                        IOConnectCallAsyncMethod(
+                            self.name,
+                            selector,
+                            wakePort.name,
+                            &referenceArgs,
+                            UInt32(referenceArgs.count),
+                            input.scalars,
+                            UInt32(input.scalars?.count ?? 0),
+                            input.structure?.baseAddress,
+                            input.structure?.count ?? 0,
+                            outputScalarsPointer,
+                            &outputScalarsCount,
+                            outputStructurePointer,
+                            &outputStructureSize
+                        )
                     )
-                )
+                } catch {
+                    outputStructurePointer?.deallocate()
+                    throw error
+                }
                 return IOConnectMethodOperands(
                     scalars: outputScalarsPointer.map {
                         Array(UnsafeBufferPointer(start: $0, count: Int(outputScalarsCount)))

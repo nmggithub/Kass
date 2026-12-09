@@ -259,44 +259,30 @@ extension BSD.POSIXSpawnAttributes {
             returnsErrno: true)
     }
 
-    /// Gets the MAC policy information for the spawned process.
-    public func getMACPolicyInfo() throws -> (policyName: String, policyData: Data) {
-        let macPolicyInfoPointer = UnsafeMutablePointer<Int32>.allocate(capacity: 1)
-        let macPolicyNamePointer = UnsafeMutablePointer<Int8>.allocate(capacity: 128)
-        let macPolicyDataPointer =
-            UnsafeMutablePointer<UnsafeMutableRawPointer?>.allocate(capacity: 1)
-        let macPolicyDataSizePointer = UnsafeMutablePointer<size_t>.allocate(capacity: 1)
-        defer {
-            macPolicyInfoPointer.deallocate()
-            macPolicyNamePointer.deallocate()
-            macPolicyDataPointer.deallocate()
-            macPolicyDataSizePointer.deallocate()
-        }
+    /// Gets the MAC policy information for a policy.
+    /// - Returns: The buffer that was passed to ``setMACPolicyInfo(policyName:policyData:)`` for the policy.
+    public func getMACPolicyInfo(forPolicy policyName: String) throws
+        -> UnsafeMutableRawBufferPointer
+    {
+        var data: UnsafeMutableRawPointer? = nil
+        var dataSize: size_t = 0
         try BSDCore.BSD.call(
-            posix_spawnattr_getmacpolicyinfo_np(
-                self.rawValue, macPolicyNamePointer, macPolicyDataPointer, macPolicyDataSizePointer
-            ), returnsErrno: true
+            posix_spawnattr_getmacpolicyinfo_np(self.rawValue, policyName, &data, &dataSize),
+            returnsErrno: true
         )
-        let policyName = String(cString: macPolicyNamePointer)
-        let policyDataSize = macPolicyDataSizePointer.pointee
-        let policyData = Data(
-            bytes: macPolicyDataPointer, count: policyDataSize)
-        return (policyName, policyData)
+        return UnsafeMutableRawBufferPointer(start: data, count: dataSize)
     }
 
     /// Sets the MAC policy information for the spawned process.
+    /// - Important: The policy data isn't copied, so it must stay valid until the process is spawned.
     public func setMACPolicyInfo(
-        policyName: String, policyData: Data
+        policyName: String, policyData: UnsafeMutableRawBufferPointer
     ) throws {
-        try policyData.withUnsafeBytes { bytes in
-            let _ = try BSDCore.BSD.call(
-                posix_spawnattr_setmacpolicyinfo_np(
-                    self.rawValue, policyName,
-                    UnsafeMutableRawPointer(mutating: bytes.baseAddress!),
-                    bytes.count
-                ), returnsErrno: true
-            )
-        }
+        try BSDCore.BSD.call(
+            posix_spawnattr_setmacpolicyinfo_np(
+                self.rawValue, policyName, policyData.baseAddress, policyData.count
+            ), returnsErrno: true
+        )
     }
 
     /// Sets the coalition information for the spawned process.
@@ -493,7 +479,7 @@ extension BSD.POSIXSpawnAttributes {
     }
 }
 
-extension BSD.POSIXSpawnAttributes {
+extension BSD.POSIXSpawnFileActions {
     /// Adds an action to duplicate a fileport to a file descriptor.
     @available(macOS 10.15, iOS 13.0, *)
     public func addFilePortDup2(_ fileport: BSD.Fileport, toFD fd: Int32) throws {
