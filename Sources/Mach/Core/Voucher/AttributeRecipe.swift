@@ -25,7 +25,7 @@ extension Mach {
 
         /// All known base commands.
         public static let allCases: [Self] = [
-            .noop, .copy, .remove, .setValueHandle, .autoRedeem, .sendPreprocess,
+            .noop, .copy, .remove, .setValueHandle, .autoRedeem, .sendPreprocess, .redeem,
         ]
 
         public static let noop = Self(name: "noop", rawValue: MACH_VOUCHER_ATTR_NOOP)

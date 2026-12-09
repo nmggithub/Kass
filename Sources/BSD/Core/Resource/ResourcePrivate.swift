@@ -38,7 +38,7 @@ extension BSD {
         public let rawValue: Int32
 
         /// All known GPU priorities.
-        public static let allCases: [Self] = []
+        public static let allCases: [Self] = [.allow, .deny]
 
         /// Allows the process to use the GPU.
         public static let allow = Self(name: "allow", rawValue: PRIO_DARWIN_GPU_ALLOW)
@@ -116,7 +116,7 @@ extension BSD {
 
         /// A Darwin background process.
         public static let darwinBackground = Self(
-            name: "background", rawValue: PRIO_DARWIN_ROLE_DARWIN_BG
+            name: "darwinBackground", rawValue: PRIO_DARWIN_ROLE_DARWIN_BG
         )
     }
 

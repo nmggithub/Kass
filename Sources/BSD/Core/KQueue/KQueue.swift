@@ -32,6 +32,13 @@ extension BSD {
             .user,
             .virtualMemory,
             .exception,
+            // Private filter types
+            .unused11,
+            .socket,
+            .memorystatus,
+            .skywalkChannel,
+            .workloop,
+            .exclavesNotification,
         ]
 
         public static let read = Self(name: "read", rawValue: Int16(EVFILT_READ))
@@ -65,7 +72,7 @@ extension BSD {
             name: "workloop", rawValue: Int16(EVFILT_WORKLOOP)
         )
         public static let exclavesNotification = Self(
-            name: "exclaves", rawValue: Int16(EVFILT_EXCLAVES_NOTIFICATION)
+            name: "exclavesNotification", rawValue: Int16(EVFILT_EXCLAVES_NOTIFICATION)
         )
     }
 

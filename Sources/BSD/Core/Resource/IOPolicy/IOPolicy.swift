@@ -20,7 +20,12 @@ extension BSD {
         public let rawValue: Int32
 
         /// All known I/O policy types.
-        public static let allCases: [Self] = []
+        public static let allCases: [Self] = [
+            .disk, .accessTimeUpdates, .materializeDataLessFiles, .statfsNoDataVolume,
+            .triggerResolve, .ignoreContentProtection, .ignorePermissions, .skipModifiedTimeUpdates,
+            .allowLowSpaceWrites, .disallowReadWriteForEventOnly, .entitledReserveAccess,
+            .hfsCaseSensitivity, .alternativeSymlinks, .blockSizeNoCacheWrites,
+        ]
 
         public static let disk = Self(
             name: "disk", rawValue: IOPOL_TYPE_DISK
@@ -61,6 +66,10 @@ extension BSD {
         public static let disallowReadWriteForEventOnly = Self(
             name: "disallowReadWriteForEventOnly",
             rawValue: IOPOL_TYPE_VFS_DISALLOW_RW_FOR_O_EVTONLY
+        )
+
+        public static let entitledReserveAccess = Self(
+            name: "entitledReserveAccess", rawValue: IOPOL_TYPE_VFS_ENTITLED_RESERVE_ACCESS
         )
 
         // Private policy types
@@ -196,7 +205,7 @@ extension BSD {
     /// Gets the disk I/O policy for a given scope.
     public static func getDiskIOPolicy(forScope scope: IOPolicyScope) throws -> DiskIOPolicy {
         let rawValue = try getIOPolicy(forType: .disk, andScope: scope)
-        return DiskIOPolicy(name: nil, rawValue: rawValue)
+        return DiskIOPolicy(rawValue: rawValue)
     }
 
     /// Sets the disk I/O policy for a given scope to a given value.
@@ -240,7 +249,7 @@ extension BSD {
         forScope scope: IOPolicyScope
     ) throws -> AccessTimeUpdatesIOPolicy {
         let rawValue = try getIOPolicy(forType: .accessTimeUpdates, andScope: scope)
-        return AccessTimeUpdatesIOPolicy(name: nil, rawValue: rawValue)
+        return AccessTimeUpdatesIOPolicy(rawValue: rawValue)
     }
 
     /// Sets the access time updates I/O policy for a given scope to a given value.
@@ -264,7 +273,7 @@ extension BSD {
         }
 
         /// All known dataless file materialization I/O policies.
-        public static let allCases: [Self] = [.default, .off, .on]
+        public static let allCases: [Self] = [.default, .off, .on, .original]
 
         /// The raw value of the policy.
         public let rawValue: Int32
@@ -283,6 +292,11 @@ extension BSD {
         public static let on = Self(
             name: "on", rawValue: IOPOL_MATERIALIZE_DATALESS_FILES_ON
         )
+
+        /// - Note: The kernel currently rejects setting this policy with `EINVAL`.
+        public static let original = Self(
+            name: "original", rawValue: IOPOL_MATERIALIZE_DATALESS_FILES_ORIG
+        )
     }
 
     /// Gets the dataless file materialization I/O policy for a given scope.
@@ -290,7 +304,7 @@ extension BSD {
         forScope scope: IOPolicyScope
     ) throws -> DatalessFileMaterializationIOPolicy {
         let rawValue = try getIOPolicy(forType: .materializeDataLessFiles, andScope: scope)
-        return DatalessFileMaterializationIOPolicy(name: nil, rawValue: rawValue)
+        return DatalessFileMaterializationIOPolicy(rawValue: rawValue)
     }
 
     /// Sets the dataless file materialization I/O policy for a given scope to a given value.
@@ -335,7 +349,7 @@ extension BSD {
         forScope scope: IOPolicyScope
     ) throws -> StatfsNoDataVolumeIOPolicy {
         let rawValue = try getIOPolicy(forType: .statfsNoDataVolume, andScope: scope)
-        return StatfsNoDataVolumeIOPolicy(name: nil, rawValue: rawValue)
+        return StatfsNoDataVolumeIOPolicy(rawValue: rawValue)
     }
 
     /// Sets the `statfs` no data volume I/O policy for a given scope to a given value.
@@ -380,7 +394,7 @@ extension BSD {
         forScope scope: IOPolicyScope
     ) throws -> TriggerResolutionIOPolicy {
         let rawValue = try getIOPolicy(forType: .triggerResolve, andScope: scope)
-        return TriggerResolutionIOPolicy(name: nil, rawValue: rawValue)
+        return TriggerResolutionIOPolicy(rawValue: rawValue)
     }
 
     /// Sets the trigger resolution I/O policy for a given scope to a given value.
@@ -407,7 +421,7 @@ extension BSD {
         public let rawValue: Int32
 
         /// All known content protection I/O policies.
-        public static let allCases: [Self] = [.default, .ignore]
+        public static let allCases: [Self] = [.default, .ignore, .strict]
 
         /// The default content protection I/O policy.
         public static let `default` = Self(
@@ -418,6 +432,11 @@ extension BSD {
         public static let ignore = Self(
             name: "ignore", rawValue: IOPOL_VFS_CONTENT_PROTECTION_IGNORE
         )
+
+        /// - Note: The kernel currently rejects setting this policy with `EINVAL`.
+        public static let strict = Self(
+            name: "strict", rawValue: IOPOL_VFS_CONTENT_PROTECTION_STRICT
+        )
     }
 
     /// Gets the content protection I/O policy for a given scope.
@@ -425,7 +444,7 @@ extension BSD {
         forScope scope: IOPolicyScope
     ) throws -> ContentProtectionIOPolicy {
         let rawValue = try getIOPolicy(forType: .ignoreContentProtection, andScope: scope)
-        return ContentProtectionIOPolicy(name: nil, rawValue: rawValue)
+        return ContentProtectionIOPolicy(rawValue: rawValue)
     }
 
     /// Sets the content protection I/O policy for a given scope to a given value.
@@ -470,7 +489,7 @@ extension BSD {
         forScope scope: IOPolicyScope
     ) throws -> IgnorePermissionsIOPolicy {
         let rawValue = try getIOPolicy(forType: .ignorePermissions, andScope: scope)
-        return IgnorePermissionsIOPolicy(name: nil, rawValue: rawValue)
+        return IgnorePermissionsIOPolicy(rawValue: rawValue)
     }
 
     /// Sets the permissions I/O policy for a given scope to a given value.
@@ -497,7 +516,7 @@ extension BSD {
         public let rawValue: Int32
 
         /// All known modified time updates I/O policies.
-        public static let allCases: [Self] = [.off, on]
+        public static let allCases: [Self] = [.off, .on, .ignore]
 
         /// Disables skipping of modified time updates.
         public static let off = Self(
@@ -508,6 +527,11 @@ extension BSD {
         public static let on = Self(
             name: "on", rawValue: IOPOL_VFS_SKIP_MTIME_UPDATE_ON
         )
+
+        /// - Note: The kernel only accepts this policy for the thread scope.
+        public static let ignore = Self(
+            name: "ignore", rawValue: IOPOL_VFS_SKIP_MTIME_UPDATE_IGNORE
+        )
     }
 
     /// Gets the skip modified time updates I/O policy for a given scope.
@@ -515,7 +539,7 @@ extension BSD {
         forScope scope: IOPolicyScope
     ) throws -> SkipModifiedTimeUpdatesIOPolicy {
         let rawValue = try getIOPolicy(forType: .skipModifiedTimeUpdates, andScope: scope)
-        return SkipModifiedTimeUpdatesIOPolicy(name: nil, rawValue: rawValue)
+        return SkipModifiedTimeUpdatesIOPolicy(rawValue: rawValue)
     }
 
     /// Sets the skip modified time updates I/O policy for a given scope to a given value.
@@ -560,7 +584,7 @@ extension BSD {
         forScope scope: IOPolicyScope
     ) throws -> AllowLowSpaceWritesIOPolicy {
         let rawValue = try getIOPolicy(forType: .allowLowSpaceWrites, andScope: scope)
-        return AllowLowSpaceWritesIOPolicy(name: nil, rawValue: rawValue)
+        return AllowLowSpaceWritesIOPolicy(rawValue: rawValue)
     }
 
     /// Sets the allow low space writes I/O policy for a given scope to a given value.
@@ -605,7 +629,7 @@ extension BSD {
         forScope scope: IOPolicyScope
     ) throws -> DisallowReadWriteForEventOnlyIOPolicy {
         let rawValue = try getIOPolicy(forType: .disallowReadWriteForEventOnly, andScope: scope)
-        return DisallowReadWriteForEventOnlyIOPolicy(name: nil, rawValue: rawValue)
+        return DisallowReadWriteForEventOnlyIOPolicy(rawValue: rawValue)
     }
 
     /// Sets the disallow read/write for event-only opens I/O policy for a given scope to a given value.
@@ -614,6 +638,52 @@ extension BSD {
     ) throws {
         try setIOPolicy(
             forType: .disallowReadWriteForEventOnly, andScope: scope, to: value.rawValue)
+    }
+
+    /// MARK: - Entitled Reserve Access
+
+    /// An I/O policy for access to the file system's reserved space.
+    /// - Note: Setting this policy requires an entitlement.
+    public struct EntitledReserveAccessIOPolicy: KassHelpers.NamedOptionEnum {
+        /// The name of the policy, if it can be determined.
+        public var name: String?
+
+        /// Represents an entitled reserve access I/O policy value with an optional name.
+        public init(name: String?, rawValue: Int32) {
+            self.name = name
+            self.rawValue = rawValue
+        }
+
+        /// The raw value of the policy.
+        public let rawValue: Int32
+
+        /// All known entitled reserve access I/O policies.
+        public static let allCases: [Self] = [.off, .on]
+
+        /// Disables entitled reserve access.
+        public static let off = Self(
+            name: "off", rawValue: IOPOL_VFS_ENTITLED_RESERVE_ACCESS_OFF
+        )
+
+        /// Enables entitled reserve access.
+        public static let on = Self(
+            name: "on", rawValue: IOPOL_VFS_ENTITLED_RESERVE_ACCESS_ON
+        )
+    }
+
+    /// Gets the entitled reserve access I/O policy for a given scope.
+    public static func getEntitledReserveAccessIOPolicy(
+        forScope scope: IOPolicyScope
+    ) throws -> EntitledReserveAccessIOPolicy {
+        let rawValue = try getIOPolicy(forType: .entitledReserveAccess, andScope: scope)
+        return EntitledReserveAccessIOPolicy(rawValue: rawValue)
+    }
+
+    /// Sets the entitled reserve access I/O policy for a given scope to a given value.
+    public static func setEntitledReserveAccessIOPolicy(
+        forScope scope: IOPolicyScope, to value: EntitledReserveAccessIOPolicy
+    ) throws {
+        try setIOPolicy(forType: .entitledReserveAccess, andScope: scope, to: value.rawValue)
     }
 
     /// MARK: - HFS Case Sensitivity
@@ -651,7 +721,7 @@ extension BSD {
         forScope scope: IOPolicyScope
     ) throws -> HFSCaseSensitivityIOPolicy {
         let rawValue = try getIOPolicy(forType: .hfsCaseSensitivity, andScope: scope)
-        return HFSCaseSensitivityIOPolicy(name: nil, rawValue: rawValue)
+        return HFSCaseSensitivityIOPolicy(rawValue: rawValue)
     }
 
     /// Sets the HFS case sensitivity I/O policy for a given scope to a given value.
@@ -696,7 +766,7 @@ extension BSD {
         forScope scope: IOPolicyScope
     ) throws -> AlternativeSymlinksIOPolicy {
         let rawValue = try getIOPolicy(forType: .alternativeSymlinks, andScope: scope)
-        return AlternativeSymlinksIOPolicy(name: nil, rawValue: rawValue)
+        return AlternativeSymlinksIOPolicy(rawValue: rawValue)
     }
 
     /// Sets the alternative symlinks I/O policy for a given scope to a given value.
@@ -741,7 +811,7 @@ extension BSD {
         forScope scope: IOPolicyScope
     ) throws -> BlockSizeNoCacheWritesIOPolicy {
         let rawValue = try getIOPolicy(forType: .blockSizeNoCacheWrites, andScope: scope)
-        return BlockSizeNoCacheWritesIOPolicy(name: nil, rawValue: rawValue)
+        return BlockSizeNoCacheWritesIOPolicy(rawValue: rawValue)
     }
 
     /// Sets the block-size no-cache writes I/O policy for a given scope to a given value.

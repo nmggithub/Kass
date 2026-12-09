@@ -87,7 +87,10 @@ extension BSD {
         public let rawValue: Int32
 
         /// All known resource limit types.
-        public static let allCases: [Self] = []
+        public static let allCases: [Self] = [
+            .cpuTime, .fileSize, .dataSegmentSize, .stackSize, .coreFileSize, .addressSpace,
+            .residentSetSize, .lockedMemory, .numberOfProcesses, .numberOfOpenFiles,
+        ]
 
         public static let cpuTime = Self(
             name: "cpuTime", rawValue: RLIMIT_CPU

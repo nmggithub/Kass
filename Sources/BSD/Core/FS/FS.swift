@@ -35,6 +35,8 @@ extension BSD {
             .followFirmlink,
             .returnRealDevice,
             .utimesNull,
+            .resolveBeneath,
+            .unique,
         ]
 
         /// Do not follow symbolic links.
@@ -86,6 +88,16 @@ extension BSD {
 
         public static let utimesNull = Self(
             name: "utimesNull", rawValue: UInt32(FSOPT_UTIMES_NULL)
+        )
+
+        /// Path resolution must not escape the directory associated with the file descriptor.
+        public static let resolveBeneath = Self(
+            name: "resolveBeneath", rawValue: UInt32(FSOPT_RESOLVE_BENEATH)
+        )
+
+        /// The path lookup fails if the target file has multiple hard links.
+        public static let unique = Self(
+            name: "unique", rawValue: UInt32(FSOPT_UNIQUE)
         )
     }
 }

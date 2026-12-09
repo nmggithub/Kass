@@ -98,6 +98,8 @@ extension Mach {
         public static let managedappdistd = Self(rawValue: HOST_MANAGEDAPPDISTD_PORT)  // unknown
 
         public static let doubleagentd = Self(rawValue: HOST_DOUBLEAGENTD_PORT)  // `launchd`
+
+        public static let diskimagesiod = Self(rawValue: HOST_DISKIMAGESIOD_PORT)  // unknown
     }
 }
 

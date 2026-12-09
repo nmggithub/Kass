@@ -167,7 +167,11 @@
             public let rawValue: String
 
             /// All known kextRequest predicates.
-            public static let allCases: [Self] = []
+            public static let allCases: [Self] = [
+                .getLoaded, .getLoadedByUUID, .getUUIDByAddress, .getKextsInCollection, .getDexts,
+                .getKernelRequests, .load, .loadFromKC, .loadCodeless, .start, .stop, .unload,
+                .loadFileSetKC, .missingAuxKCBundles, .auxKCBundleAvailable, .daemonReady,
+            ]
 
             // Non-privileged requests.
 

@@ -66,7 +66,7 @@
             )
 
             public static let pidOriginatorInfo = Self(
-                name: "orginatorInfo", rawValue: PROC_INFO_CALL_PIDORIGINATORINFO
+                name: "pidOriginatorInfo", rawValue: PROC_INFO_CALL_PIDORIGINATORINFO
             )
 
             public static let listCoalitions = Self(
@@ -78,11 +78,11 @@
             )
 
             public static let pidDynamicKQueueInfo = Self(
-                name: "pidDynamicQueueInfo", rawValue: PROC_INFO_CALL_PIDDYNKQUEUEINFO
+                name: "pidDynamicKQueueInfo", rawValue: PROC_INFO_CALL_PIDDYNKQUEUEINFO
             )
 
             public static let userDataInfo = Self(
-                name: "udataInfo", rawValue: PROC_INFO_CALL_UDATA_INFO
+                name: "userDataInfo", rawValue: PROC_INFO_CALL_UDATA_INFO
             )
 
             public static let setDyldImages = Self(
@@ -132,7 +132,7 @@
             )
 
             public static let compareUniqueID = Self(
-                name: "compareID", rawValue: UInt32(PIF_COMPARE_UNIQUEID)
+                name: "compareUniqueID", rawValue: UInt32(PIF_COMPARE_UNIQUEID)
             )
         }
 

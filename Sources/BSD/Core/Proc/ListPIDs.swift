@@ -30,7 +30,7 @@
             ]
 
             public static let all = Self(
-                name: "allPIDs", rawValue: UInt32(PROC_ALL_PIDS)
+                name: "all", rawValue: UInt32(PROC_ALL_PIDS)
             )
 
             public static let processGroupOnly = Self(

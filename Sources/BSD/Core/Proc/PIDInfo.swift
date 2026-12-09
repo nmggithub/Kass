@@ -27,7 +27,7 @@
                 .pidUniqueIdentifier, .bsdInfoWithUniqueIdentifier, .archInfo, .coalitionInfo,
                 .noteExit, .regionPathInfo2, .regionPathInfo3, .exitReason, .exitReasonBasic,
                 .listDynamicQueues, .listThreadIDs, .vmRealtimeFaultInfo, .platform, .regionPath,
-                .ipcTableInfo, .threadSchedulingInfo, .threadCounts,
+                .ipcTableInfo, .threadSchedulingInfo, .threadCounts, .listUserPointers,
             ]
 
             // MARK: - Public Flavors
@@ -37,7 +37,7 @@
             )
 
             public static let taskAllInfo = Self(
-                name: "allInfo", rawValue: PROC_PIDTASKALLINFO
+                name: "taskAllInfo", rawValue: PROC_PIDTASKALLINFO
             )
 
             public static let bsdInfo = Self(

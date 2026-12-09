@@ -67,7 +67,8 @@
             /// All known virtual memory flags.
             public static let allCases: [Self] = [
                 .fixed, .anywhere, .purgable, .fourGBChunk, .randomAddress, .noCache,
-                .resilientCodesign, .resilientMedia, .permanent, .trpo, .overwrite,
+                .resilientCodesign, .resilientMedia, .permanent, .tpro, .overwrite,
+                .returnDataAddress, .return4kDataAddress,
             ]
 
             /// The raw value of the flag.
@@ -100,7 +101,7 @@
 
             public static let permanent = Self(name: "permanent", rawValue: VM_FLAGS_PERMANENT)
 
-            public static let trpo = Self(name: "trpo", rawValue: VM_FLAGS_TPRO)
+            public static let tpro = Self(name: "tpro", rawValue: VM_FLAGS_TPRO)
 
             public static let overwrite = Self(name: "overwrite", rawValue: VM_FLAGS_OVERWRITE)
 
@@ -557,7 +558,10 @@
             public let rawValue: Int32
 
             /// All known paging behaviors.
-            public static let allCases: [Self] = []
+            public static let allCases: [Self] = [
+                .`default`, .random, .sequential, .reverseSequential, .willNeed, .dontNeed, .free,
+                .zeroWiredPages, .reusable, .reuse, .canReuse, .pageOut, .zero,
+            ]
 
             public static let `default` = VMBehavior(name: "default", rawValue: VM_BEHAVIOR_DEFAULT)
 
@@ -626,7 +630,7 @@
             public let rawValue: Int32
 
             /// All known region info flavors.
-            public static let allCases: [Self] = []
+            public static let allCases: [Self] = [.basic, .extended, .top]
 
             public static let basic = VMRegionInfoFlavor(
                 // `VM_REGION_BASIC_INFO` exists, but the kernel will always convert it
@@ -819,7 +823,7 @@
             public let rawValue: Int32
 
             /// All known purgeable base states.
-            public static let allCases: [Self] = []
+            public static let allCases: [Self] = [.nonVolatile, .volatile, .empty, .deny]
 
             public static let nonVolatile = Self(
                 name: "nonVolatile", rawValue: VM_PURGABLE_NONVOLATILE)
@@ -842,7 +846,7 @@
                 self.rawValue = rawValue
             }
 
-            /// Wether or not the purgeable object cannot age.
+            /// Whether or not the purgeable object cannot age.
             public var noAging: Bool {
                 self.rawValue & VM_PURGABLE_NO_AGING_MASK == VM_PURGABLE_NO_AGING
             }

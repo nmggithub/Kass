@@ -8,7 +8,7 @@ extension Mach {
         /// The current host.
         public static var current: Self { Self(named: mach_host_self()) }
 
-        /// Wether the host port is privileged.
+        /// Whether the host port is privileged.
         /// - Important: This property accessor is throwing as it calls
         /// the kernel to determine the underlying kernel object type.
         /// - Warning: This property accessor will crash the program if

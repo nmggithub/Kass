@@ -66,7 +66,10 @@ extension BSD {
         public let rawValue: Int32
 
         /// All known process types.
-        public static let allCases: [Self] = []
+        public static let allCases: [Self] = [
+            .normal, .`default`, .defaultApp, .transparentAppLifecycleApp, .standardDaemon,
+            .interactiveDaemon, .backgroundDaemon, .adaptiveDaemon, .driver,
+        ]
 
         /// The process is a normal process.
         public static let normal = Self(
@@ -80,7 +83,7 @@ extension BSD {
 
         /// The process is an app.
         public static let defaultApp = Self(
-            name: "appDefault", rawValue: POSIX_SPAWN_PROC_TYPE_APP_DEFAULT
+            name: "defaultApp", rawValue: POSIX_SPAWN_PROC_TYPE_APP_DEFAULT
         )
 
         /// The process is an app with a transparent app lifecycle.
@@ -90,7 +93,7 @@ extension BSD {
         )
 
         public static let standardDaemon = Self(
-            name: "daemon", rawValue: POSIX_SPAWN_PROC_TYPE_DAEMON_STANDARD
+            name: "standardDaemon", rawValue: POSIX_SPAWN_PROC_TYPE_DAEMON_STANDARD
         )
 
         public static let interactiveDaemon = Self(
@@ -103,6 +106,10 @@ extension BSD {
 
         public static let adaptiveDaemon = Self(
             name: "adaptiveDaemon", rawValue: POSIX_SPAWN_PROC_TYPE_DAEMON_ADAPTIVE
+        )
+
+        public static let driver = Self(
+            name: "driver", rawValue: POSIX_SPAWN_PROC_TYPE_DRIVER
         )
     }
 

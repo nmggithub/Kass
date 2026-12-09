@@ -42,7 +42,7 @@ extension Mach {
         /// Use the passed queue limit.
         public static let queueLimit = Self(name: "queueLimit", rawValue: UInt32(MPO_QLIMIT))
 
-        /// Set the tempower bit on the port.
+        /// Set the tempowner bit on the port.
         public static let tempOwner = Self(name: "tempOwner", rawValue: UInt32(MPO_TEMPOWNER))
 
         /// Mark the port as an importance receiver.

@@ -12,4 +12,4 @@ class CustomPort: Mach.PortInitializableByServiceName {
 
 The protocols ``Mach/ClientInitializableByServiceName`` and ``Mach/ServerInitializableByServiceName`` include default implementations to respectively look-up and register ports with the bootstrap port.
 
-- Warning: This functionality documented above is dependant on the default implementations of ``init(serviceName:)``. To avoid unexpected behavior, it is not recommended to override the default implementations.
+- Warning: This functionality documented above is dependent on the default implementations of ``init(serviceName:)``. To avoid unexpected behavior, it is not recommended to override the default implementations.

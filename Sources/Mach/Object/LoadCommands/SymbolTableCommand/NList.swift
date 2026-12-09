@@ -201,7 +201,7 @@ extension Mach.SymbolTableCommand.SymbolicDebuggingEntry {
             .beginNsectSymbol,
             .astFilePath,
             .opt,
-            .registedSymbol,
+            .registerSymbol,
             .sourceLine,
             .endNsectSymbol,
             .structureElt,
@@ -209,7 +209,7 @@ extension Mach.SymbolTableCommand.SymbolicDebuggingEntry {
             .objectFileName,
             .dynamicLibraryFileName,
             .localSymbol,
-            .includeFileBegining,
+            .includeFileBeginning,
             .includedFileName,
             .compilerParameters,
             .compilerVersion,
@@ -250,8 +250,8 @@ extension Mach.SymbolTableCommand.SymbolicDebuggingEntry {
         public static let opt =
             SymbolicDebuggingEntryType(name: "opt", rawValue: UInt8(N_OPT))
 
-        public static let registedSymbol =
-            SymbolicDebuggingEntryType(name: "registedSymbol", rawValue: UInt8(N_RSYM))
+        public static let registerSymbol =
+            SymbolicDebuggingEntryType(name: "registerSymbol", rawValue: UInt8(N_RSYM))
 
         public static let sourceLine =
             SymbolicDebuggingEntryType(name: "sourceLine", rawValue: UInt8(N_SLINE))
@@ -274,14 +274,14 @@ extension Mach.SymbolTableCommand.SymbolicDebuggingEntry {
         public static let localSymbol =
             SymbolicDebuggingEntryType(name: "localSymbol", rawValue: UInt8(N_LSYM))
 
-        public static let includeFileBegining =
+        public static let includeFileBeginning =
             SymbolicDebuggingEntryType(name: "includeFileBeginning", rawValue: UInt8(N_BINCL))
 
         public static let includedFileName =
             SymbolicDebuggingEntryType(name: "includedFileName", rawValue: UInt8(N_SOL))
 
         public static let compilerParameters =
-            SymbolicDebuggingEntryType(name: "compilerParameters", rawValue: UInt8(N_PSYM))
+            SymbolicDebuggingEntryType(name: "compilerParameters", rawValue: UInt8(N_PARAMS))
 
         public static let compilerVersion =
             SymbolicDebuggingEntryType(name: "compilerVersion", rawValue: UInt8(N_VERSION))

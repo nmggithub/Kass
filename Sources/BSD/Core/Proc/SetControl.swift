@@ -33,7 +33,7 @@
             )
 
             public static let virtualMemoryResourceOwner = Self(
-                name: "lowResourceVMControlOwnership", rawValue: PROC_SELFSET_VMRSRCOWNER
+                name: "virtualMemoryResourceOwner", rawValue: PROC_SELFSET_VMRSRCOWNER
             )
 
             public static let delayIdleSleep = Self(

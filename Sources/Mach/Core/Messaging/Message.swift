@@ -97,7 +97,7 @@ extension Mach {
             // set it to what the kernel would set it to. The kernel allegedly ignores this field for sent messages, so it
             // should be safe to set it here. If the value is non-zero, we leave it as-is and assume it's purposeful.
             if headerPointer.pointee.msgh_size == 0 {
-                // `serializingPointer` sould be at the end of the payload, so we can calculate the size of the message.
+                // `serializingPointer` should be at the end of the payload, so we can calculate the size of the message.
                 let payloadEndPointer = serializingPointer
                 headerPointer.pointee.msgh_size = mach_msg_size_t(payloadEndPointer - startPointer)
             }

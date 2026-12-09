@@ -321,7 +321,7 @@
                 IOIteratorReset(self.name)
             }
 
-            /// Wether or not the iterator is valid.
+            /// Whether or not the iterator is valid.
             public var isValid: Bool {
                 return IOIteratorIsValid(self.name) != 0
             }

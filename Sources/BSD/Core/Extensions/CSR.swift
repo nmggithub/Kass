@@ -22,6 +22,7 @@ extension BSD {
 
         /// All known options.
         public static let allCases: [Self] = [
+            .allowUntrustedKexts,
             .allowUnrestrictedFS,
             .allowTaskForPID,
             .allowKernelDebugger,
@@ -33,6 +34,7 @@ extension BSD {
             .allowUnapprovedKexts,
             .allowExecutablePolicyOverride,
             .allowUnauthenticatedRoot,
+            .allowResearchGuests,
         ]
 
         public static let allowUntrustedKexts = Self(
@@ -93,6 +95,11 @@ extension BSD {
         public static let allowUnauthenticatedRoot = Self(
             name: "allowUnauthenticatedRoot",
             rawValue: csr_config_t(CSR_ALLOW_UNAUTHENTICATED_ROOT)
+        )
+
+        public static let allowResearchGuests = Self(
+            name: "allowResearchGuests",
+            rawValue: csr_config_t(CSR_ALLOW_RESEARCH_GUESTS)
         )
     }
 

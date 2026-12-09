@@ -44,7 +44,8 @@
             public static let allCases: [Self] = [
                 untagged, malloc, mallocSmall, mallocLarge, mallocHuge, sbrk, realloc,
                 mallocTiny, mallocLargeReusable, mallocLargeReused, analysisTool, mallocNano,
-                mallocMedium, mallocProbGuard, machMessage, ioKit, stack, `guard`, sharedPMap,
+                mallocMedium, mallocProbGuard, machMessage, ioKit, vmReclaim, stack, `guard`,
+                sharedPMap,
                 dylib, objcDispatchers, unsharedPMap, libchannel, appKit, foundation,
                 coreGraphics, coreServices, carbon, java, coreData, coreDataObjectIDs, ats,
                 layerKit, cgImage, tcMalloc, coreGraphicsData, coreGraphicsShared,
@@ -58,7 +59,7 @@
                 cmXPC, cmRPC, cmMemoryPool, cmReadCache, cmCrabs,
                 quickLookThumbnails, accounts, sanitizer, ioAccelerator,
                 cmRegwarp, earDecoder, coreUICachedImageData, colorSync, btInfo,
-                cmHLS, compositorServices, rosetta, rosettaThreadContext,
+                cmHLS, compositorServices, debug, neural, rosetta, rosettaThreadContext,
                 rosettaIndirectBranchMap, rosettaReturnStack,
                 rosettaExecutableHeap, rosettaUserLDT, rosettaArena,
                 rosetta10,
@@ -118,6 +119,9 @@
 
             public static let ioKit =
                 Self(name: "ioKit", rawValue: VM_MEMORY_IOKIT)
+
+            public static let vmReclaim =
+                Self(name: "vmReclaim", rawValue: VM_MEMORY_VM_RECLAIM)
 
             public static let stack =
                 Self(name: "stack", rawValue: VM_MEMORY_STACK)
@@ -347,6 +351,12 @@
 
             public static let compositorServices =
                 Self(name: "compositorServices", rawValue: VM_MEMORY_COMPOSITOR_SERVICES)
+
+            public static let debug =
+                Self(name: "debug", rawValue: VM_MEMORY_DEBUG)
+
+            public static let neural =
+                Self(name: "neural", rawValue: VM_MEMORY_NEURAL)
 
             public static let rosetta =
                 Self(name: "rosetta", rawValue: VM_MEMORY_ROSETTA)

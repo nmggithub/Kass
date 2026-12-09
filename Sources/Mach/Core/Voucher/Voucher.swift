@@ -21,7 +21,7 @@ extension Mach {
 
         /// All known voucher attribute keys.
         public static let allCases: [Self] = [
-            // .atm cannot be used here as newer SDKs have minimum targes higher than when
+            // .atm cannot be used here as newer SDKs have minimum targets higher than when
             //  it was obsoleted and thus complain at build-time.
             .all, .none, .importance, .bank, .pthreadPriority, .userData, .test,
         ]
@@ -48,7 +48,7 @@ extension Mach {
         )
 
         public static let pthreadPriority = VoucherAttributeKey(
-            name: "pthpriority", rawValue: MACH_VOUCHER_ATTR_KEY_PTHPRIORITY
+            name: "pthreadPriority", rawValue: MACH_VOUCHER_ATTR_KEY_PTHPRIORITY
         )
 
         @available(macOS, deprecated: 13.0)

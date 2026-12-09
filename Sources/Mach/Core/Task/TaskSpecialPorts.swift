@@ -55,6 +55,11 @@ extension Mach {
 
         /// The task's debug port.
         public static let debug = Self(rawValue: TASK_DEBUG_CONTROL_PORT)
+
+        /// The task's resource notification port, which overrides the host's.
+        /// - Note: The kernel only supports this port when it's built with `CONFIG_PROC_RESOURCE_LIMITS`. Otherwise, getting or
+        /// setting it fails with `KERN_INVALID_ARGUMENT`.
+        public static let resourceNotify = Self(rawValue: TASK_RESOURCE_NOTIFY_PORT)
     }
 }
 

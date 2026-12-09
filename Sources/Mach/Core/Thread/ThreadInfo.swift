@@ -34,6 +34,13 @@ extension Mach {
                 "This was marked as obsolete in xnu-3248.20.55, but the info is still retrievable."
         )
         public static let roundRobin = Self(rawValue: thread_flavor_t(THREAD_SCHED_RR_INFO))
+
+        /// The thread's FIFO policy info.
+        /// - Note: Unlike the other obsolete flavors, the kernel always fails this one with `KERN_INVALID_POLICY`.
+        @available(
+            macOS, deprecated: 10.11.2, message: "This was marked as obsolete in xnu-3248.20.55."
+        )
+        public static let fifo = Self(rawValue: thread_flavor_t(THREAD_SCHED_FIFO_INFO))
     }
 
     /// A thread info manager.
