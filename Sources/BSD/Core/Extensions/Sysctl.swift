@@ -33,11 +33,23 @@ extension BSD {
     }
 
     /// Gets kernel state.
+    /// - Note: Like reading into a variable in C, this reads into a zeroed buffer the size of `DataType`, so if the
+    /// kernel returns fewer bytes, the rest stay zero.
     public static func sysctl<DataType: Copyable>(
         _ mibNameArray: consuming [Int32],
         as type: DataType.Type = DataType.self
     ) throws -> DataType {
-        return try BSD.sysctl(mibNameArray).withUnsafeBytes { $0.load(as: type) }
+        // We know the size we need, so unlike the array version, we don't need to get it from the kernel first.
+        var length = MemoryLayout<DataType>.size
+        let rawPointer = UnsafeMutableRawPointer.allocate(
+            byteCount: length, alignment: MemoryLayout<DataType>.alignment
+        )
+        defer { rawPointer.deallocate() }
+        rawPointer.initializeMemory(as: UInt8.self, repeating: 0, count: length)
+        try BSD.call(
+            Darwin.sysctl(&mibNameArray, UInt32(mibNameArray.count), rawPointer, &length, nil, 0)
+        )
+        return rawPointer.load(as: type)
     }
 
     /// Gets kernel state.
@@ -45,11 +57,7 @@ extension BSD {
         _ mibName: String,
         asArrayOf type: DataType.Type = UInt8.self
     ) throws -> [DataType] {
-        var mibNameArrayLength = size_t()
-        try BSD.call(sysctlnametomib(mibName, nil, &mibNameArrayLength))
-        var mibNameArray = [Int32](repeating: 0, count: Int(mibNameArrayLength))
-        try BSD.call(sysctlnametomib(mibName, &mibNameArray, &mibNameArrayLength))
-        return try BSD.sysctl(mibNameArray, asArrayOf: type)
+        return try BSD.sysctl(Self.mib(forName: mibName), asArrayOf: type)
     }
 
     /// Gets kernel state.
@@ -57,7 +65,16 @@ extension BSD {
         _ mibName: String,
         as type: DataType.Type = DataType.self
     ) throws -> DataType {
-        return try BSD.sysctl(mibName).withUnsafeBytes { $0.load(as: type) }
+        return try BSD.sysctl(Self.mib(forName: mibName), as: type)
+    }
+
+    /// Gets the management information base (MIB) for a name.
+    public static func mib(forName mibName: String) throws -> [Int32] {
+        // MIBs have at most `CTL_MAXNAME` components.
+        var mibNameArray = [Int32](repeating: 0, count: Int(CTL_MAXNAME))
+        var mibNameArrayLength = mibNameArray.count
+        try BSD.call(sysctlnametomib(mibName, &mibNameArray, &mibNameArrayLength))
+        return Array(mibNameArray.prefix(mibNameArrayLength))
     }
 
     /// Sets kernel state.

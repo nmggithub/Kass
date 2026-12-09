@@ -340,6 +340,9 @@
             /// Information about all file ports for the process.
             public var fileports: [proc_fileportinfo] {
                 get throws {
+                    // Fileports aren't actually limited by this (the real limit, the port table size, is only exposed
+                    // on development kernels), but it's the maximum the kernel generally expects. A process with more
+                    // fileports than this gets a truncated list.
                     let maxFileportsPerProc = try BSD.sysctl("kern.maxfilesperproc")
                         .withUnsafeBytes { $0.load(as: Int32.self) }
                     return try self.info(flavor: .listFileports, count: Int(maxFileportsPerProc))
