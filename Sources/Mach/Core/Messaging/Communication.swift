@@ -1,4 +1,5 @@
 @preconcurrency import Darwin.Mach
+import KassC.MessagePrivate
 
 // MARK: - Helper Extensions
 extension Mach.Message {
@@ -65,18 +66,56 @@ extension Mach.Message {
         try Mach.call(result)
     }
 
+    /// Calls `mach_msg2`.
+    /// - Important: A send must include exactly one of ``Mach/MessageOptions64/kernelObjectCall``,
+    /// ``Mach/MessageOptions64/messageQueueCall``, ``Mach/MessageOptions64/driverKitCall``, or
+    /// ``Mach/MessageOptions64/sendAny``, and it must match the destination port's type. Otherwise, the kernel raises a
+    /// Mach port guard exception (`kGUARD_EXC_INVALID_OPTIONS`), which is fatal by default.
+    /// - Note: Unlike `mach_msg`, this doesn't attach or receive libdispatch voucher data.
+    /// - Note: With ``Mach/MessageOptions64/vector``, `data` points to `mach_msg_vector_t`s (indexed by
+    /// `mach_msgv_index_t`), and the sizes are the number of vectors.
+    /// - Parameters:
+    ///   - data: The message buffer, or the message vectors.
+    ///   - header: The message header (in `data`, unless sending a different one).
+    ///   - timeout: The timeout in milliseconds.
+    @available(macOS 13.0, *)
+    public static func message2(
+        _ data: UnsafeMutableRawPointer,
+        options: Mach.MessageOptions64,
+        header: mach_msg_header_t,
+        sendSize: mach_msg_size_t,
+        receiveSize: mach_msg_size_t,
+        receivePort: Mach.Port = Mach.Port.Nil,
+        timeout: UInt64 = UInt64(MACH_MSG_TIMEOUT_NONE),
+        priority: mach_msg_priority_t = mach_msg_priority_t(MACH_MSG_PRIORITY_UNSPECIFIED)
+    ) throws {
+        let result = mach_msg2(
+            data, mach_msg_option64_t(rawValue: options.rawValue), header,
+            sendSize, receiveSize, receivePort.name, timeout, priority
+        )
+        // Like `message`, we destroy a message the kernel returned after failing to send it. With vectors, the message
+        // isn't at `data`, so we leave it to the caller.
+        if options.contains(.send) && !options.contains(.vector) {
+            switch result & ~MACH_MSG_MASK {
+            case MACH_SEND_INVALID_DEST, MACH_SEND_TIMED_OUT, MACH_SEND_INTERRUPTED:
+                Self.destroyUnsentMessage(data.assumingMemoryBound(to: mach_msg_header_t.self))
+            default: break
+            }
+        }
+        try Mach.call(result)
+    }
+
     /// Destroys a message that the kernel returned after failing to send it.
     /// - Note: This mirrors `mach_msg_server_consume_unsent_message` in libsyscall: `mach_msg_destroy` doesn't handle
     /// the local port, so a send or send-once right moved into it is deallocated separately.
     private static func destroyUnsentMessage(_ header: UnsafeMutablePointer<mach_msg_header_t>) {
-        let localPort = header.pointee.msgh_local_port
+        let localPort = header.pointee.localPort
         // `MACH_PORT_VALID`: neither `MACH_PORT_NULL` nor `MACH_PORT_DEAD`.
-        if localPort != MACH_PORT_NULL && localPort != mach_port_t.max {
-            switch header.pointee.msgh_bits >> 8 & 0x1f {  // `MACH_MSGH_BITS_LOCAL`
-            case mach_msg_bits_t(MACH_MSG_TYPE_MOVE_SEND),
-                mach_msg_bits_t(MACH_MSG_TYPE_MOVE_SEND_ONCE):
-                mach_port_deallocate(mach_task_self_, localPort)
-                header.pointee.msgh_local_port = mach_port_t(MACH_PORT_NULL)
+        if localPort != Mach.Port.Nil && localPort.name != mach_port_t.max {
+            switch header.pointee.bits.localPortDisposition {
+            case .moveSend, .moveSendOnce:
+                try? localPort.deallocate()
+                header.pointee.localPort = Mach.Port.Nil
             default: break
             }
         }

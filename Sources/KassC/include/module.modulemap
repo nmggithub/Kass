@@ -4,6 +4,11 @@ module KassC {
         export *
     }
 
+    explicit module MessagePrivate {
+        header "message_private.h"
+        export *
+    }
+
     explicit module MKTimer {
         header "mk_timer.h"
         export *

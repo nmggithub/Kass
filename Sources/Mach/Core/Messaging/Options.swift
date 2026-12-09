@@ -1,4 +1,5 @@
 import Darwin.Mach
+import KassC.MessagePrivate
 import KassHelpers
 
 extension Mach {
@@ -21,6 +22,8 @@ extension Mach {
         public static let sendFilterNonfatal = Self(rawValue: MACH_SEND_FILTER_NONFATAL)
         public static let sendTrailer = Self(rawValue: MACH_SEND_TRAILER)
         public static let sendNoImportance = Self(rawValue: MACH_SEND_NOIMPORTANCE)
+        /// - Note: This is another name for ``sendNoImportance``, with the same value.
+        public static let sendNoDenap = Self(rawValue: MACH_SEND_NODENAP)
         public static let sendSyncOverride = Self(rawValue: MACH_SEND_SYNC_OVERRIDE)
         public static let sendPropagateQOS = Self(rawValue: MACH_SEND_PROPAGATE_QOS)
         public static let sendSyncBootstrapCheckin = Self(
@@ -33,6 +36,74 @@ extension Mach {
         public static let receiveSyncWait = Self(rawValue: MACH_RCV_SYNC_WAIT)
         public static let receiveSyncPeek = Self(rawValue: MACH_RCV_SYNC_PEEK)
         public static let strictReply = Self(rawValue: MACH_MSG_STRICT_REPLY)
+    }
+}
+
+extension Mach {
+    /// Options for sending and receiving messages with `mach_msg2` (see ``Mach/Message/message2(_:options:header:sendSize:receiveSize:receivePort:timeout:priority:)``).
+    /// - Note: The lower 32 bits are the same as ``Mach/MessageOptions``, which can be converted with ``init(_:)``.
+    public struct MessageOptions64: OptionSet, Sendable {
+        /// The raw option value.
+        public let rawValue: UInt64
+
+        /// Represents an option with a raw value.
+        public init(rawValue: UInt64) { self.rawValue = rawValue }
+
+        /// Represents the options for `mach_msg` as options for `mach_msg2`.
+        public init(_ options: Mach.MessageOptions) {
+            self.init(rawValue: UInt64(UInt32(bitPattern: options.rawValue)))
+        }
+
+        // The options shared with `mach_msg` (like `MACH64_SEND_MSG` for `MACH_SEND_MSG`).
+        public static let send = Self(.send)
+        public static let receive = Self(.receive)
+        public static let receiveLarge = Self(.receiveLarge)
+        public static let receiveLargeIdentity = Self(.receiveLargeIdentity)
+        public static let sendTimeout = Self(.sendTimeout)
+        public static let sendOverride = Self(.sendOverride)
+        public static let sendInterrupt = Self(.sendInterrupt)
+        public static let sendNotify = Self(.sendNotify)
+        public static let sendFilterNonfatal = Self(.sendFilterNonfatal)
+        public static let sendTrailer = Self(.sendTrailer)
+        public static let sendNoImportance = Self(.sendNoImportance)
+        /// - Note: This is another name for ``sendNoImportance``, with the same value.
+        public static let sendNoDenap = Self(.sendNoDenap)
+        public static let sendSyncOverride = Self(.sendSyncOverride)
+        public static let sendPropagateQOS = Self(.sendPropagateQOS)
+        public static let sendSyncBootstrapCheckin = Self(.sendSyncBootstrapCheckin)
+        public static let receiveTimeout = Self(.receiveTimeout)
+        public static let receiveInterrupt = Self(.receiveInterrupt)
+        public static let receiveVoucher = Self(.receiveVoucher)
+        public static let receiveGuardedDesc = Self(.receiveGuardedDesc)
+        public static let receiveSyncWait = Self(.receiveSyncWait)
+        public static let receiveSyncPeek = Self(.receiveSyncPeek)
+        public static let strictReply = Self(.strictReply)
+
+        // The options only for `mach_msg2`.
+
+        /// The message (and its data) is sent and received as vectors of `mach_msg_vector_t`.
+        public static let vector = Self(rawValue: mach_msg_option64_t.MACH64_MSG_VECTOR.rawValue)
+
+        /// The message is sent to a kernel object.
+        /// - Important: The kernel requires kernel object calls to both send and receive.
+        public static let kernelObjectCall = Self(
+            rawValue: mach_msg_option64_t.MACH64_SEND_KOBJECT_CALL.rawValue
+        )
+
+        /// The message is sent to a message queue.
+        /// - Note: This is what `mach_msg` uses (along with libdispatch voucher handling `mach_msg2` doesn't do).
+        public static let messageQueueCall = Self(
+            rawValue: mach_msg_option64_t.MACH64_SEND_MQ_CALL.rawValue
+        )
+
+        /// The message's destination is unknown.
+        /// - Note: The kernel documents this as only used by old simulators.
+        public static let sendAny = Self(rawValue: mach_msg_option64_t.MACH64_SEND_ANY.rawValue)
+
+        /// The message is sent to a DriverKit object.
+        public static let driverKitCall = Self(
+            rawValue: mach_msg_option64_t.MACH64_SEND_DK_CALL.rawValue
+        )
     }
 }
 
@@ -130,6 +201,16 @@ extension Mach {
 extension Mach.MessageOptions {
     public static func receiveTrailerElements(_ elements: Mach.TrailerElements) -> Self {
         Self(rawValue: mach_msg_option_t(elements.rawValue))
+    }
+}
+
+extension Mach.MessageOptions64 {
+    public static func receiveTrailerType(_ type: Mach.TrailerType) -> Self {
+        Self(.receiveTrailerType(type))
+    }
+
+    public static func receiveTrailerElements(_ elements: Mach.TrailerElements) -> Self {
+        Self(.receiveTrailerElements(elements))
     }
 }
 
