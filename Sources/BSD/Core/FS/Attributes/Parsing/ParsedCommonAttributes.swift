@@ -1,4 +1,5 @@
 import Darwin.POSIX
+import Foundation
 
 extension BSD.FSCommonAttributes: BSD.FSParseableAttribute {
     public func parse(from pointer: inout UnsafeRawPointer) -> Any {
@@ -17,21 +18,27 @@ extension BSD.FSCommonAttributes: BSD.FSParseableAttribute {
         case .changeTime: pointer.parseAttribute(as: timespec.self)
         case .accessTime: pointer.parseAttribute(as: timespec.self)
         case .backupTime: pointer.parseAttribute(as: timespec.self)
-        case .finderInfo: pointer.getAttributeReference()
+        case .finderInfo:
+            // The Finder info is 32 bytes of inline data, not an attribute reference.
+            {
+                defer { pointer += 32 }
+                return Data(bytes: pointer, count: 32)
+            }()
         case .ownerID: pointer.parseAttribute(as: uid_t.self)
         case .groupID: pointer.parseAttribute(as: gid_t.self)
-        case .accessMask: pointer.parseAttribute(as: UInt32.self) & UInt32(~S_IFMT)
+        case .accessMask: pointer.parseAttribute(as: UInt32.self)
         case .flags: pointer.parseAttribute(as: UInt32.self)
         case .generationCount: pointer.parseAttribute(as: UInt32.self)
         case .documentID: pointer.parseAttribute(as: UInt32.self)
         case .userAccess: pointer.parseAttribute(as: UInt32.self)
-        case .extendedSecurity: pointer.getAttributeReference()
+        case .extendedSecurity: pointer.getAttributeReference().data
         case .ownerUUID: pointer.parseAttribute(as: guid_t.self)
         case .groupUUID: pointer.parseAttribute(as: guid_t.self)
         case .fileID: pointer.parseAttribute(as: UInt64.self)
         case .parentID: pointer.parseAttribute(as: UInt64.self)
         case .fullPath: pointer.getAttributeReference().parse(withParser: .string)
         case .addedTime: pointer.parseAttribute(as: timespec.self)
+        case .error: pointer.parseAttribute(as: UInt32.self)
         case .dataProtectionClass: pointer.parseAttribute(as: UInt32.self)
         case .returnedAttributes: fatalError("This should not be parsed")
         default: fatalError("Unsupported common attribute: \(self)")

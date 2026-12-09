@@ -3,6 +3,7 @@ import Darwin.POSIX
 extension BSD.FSVolumeAttributes: BSD.FSParseableAttribute {
     public func parse(from pointer: inout UnsafeRawPointer) -> Any {
         switch self {
+        case .info: ()  // This attribute has no data.
         case .fileSystemType: pointer.parseAttribute(as: UInt32.self)
         case .signature: pointer.parseAttribute(as: UInt32.self)
         case .size: pointer.parseAttribute(as: off_t.self)
@@ -26,6 +27,8 @@ extension BSD.FSVolumeAttributes: BSD.FSParseableAttribute {
         case .maximumSize: pointer.parseAttribute(as: off_t.self)
         case .minimumSize: pointer.parseAttribute(as: off_t.self)
         case .attributes: pointer.parseAttribute(as: vol_attributes_attr_t.self)
+        case .mountExtendedFlags: pointer.parseAttribute(as: UInt32.self)
+        case .owner: pointer.parseAttribute(as: uid_t.self)
         case .fileSystemTypeName: pointer.getAttributeReference().parse(withParser: .string)
         case .fileSystemSubtype: pointer.parseAttribute(as: UInt32.self)
         default: fatalError("Unsupported volume attribute: \(self)")

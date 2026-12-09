@@ -143,7 +143,8 @@ extension BSD {
         public static let allCases: [Self] = [
             .getStatus, .markInvalid, .markHard, .markKill, .getCDHash, .getPIDOffset,
             .getEntitlementsBlob, .markRestrict, .setStatus, .getCSBlob, .getIdentity,
-            .clearInstallerFlags, .getTeamID, .clearLibraryValidationFlags, .getDEREntitlementsBlob,
+            .clearInstallerFlags, .clearPlatformFlags, .getTeamID, .clearLibraryValidationFlags,
+            .getDEREntitlementsBlob,
             .getValidationCategory,
         ]
 
@@ -437,7 +438,7 @@ extension BSD {
         public static func clearPlatformFlags(forPID pid: pid_t, auditToken: audit_token_t? = nil)
             throws
         {
-            try self.call(forPID: pid, .clearLibraryValidationFlags, auditToken: auditToken)
+            try self.call(forPID: pid, .clearPlatformFlags, auditToken: auditToken)
         }
 
         /// Gets the team ID.

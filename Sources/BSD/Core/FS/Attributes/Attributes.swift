@@ -16,6 +16,8 @@ extension BSD {
 extension BSD {
     // IMPORTANT: The order of the `allCases` arrays is important. They must be in the same order as the ones in the
     // `getattrlist` manpage. We use this order to ensure we parse the returned attributes in the correct order.
+    // `ATTR_CMN_ERROR` is not in the manpage; the kernel packs it first (see `attr_pack_common` in XNU's
+    // `bsd/vfs/vfs_attrlist.c`).
 
     // MARK: - Common Attributes
     /// Common attribute.
@@ -38,6 +40,7 @@ extension BSD {
         /// All known common attributes.
         public static let allCases: [Self] = [
             .returnedAttributes,
+            .error,
             .name,
             .deviceID,
             .filesystemID,
@@ -178,6 +181,10 @@ extension BSD {
             name: "addedTime", rawValue: UInt32(ATTR_CMN_ADDEDTIME)
         )
 
+        public static let error = Self(
+            name: "error", rawValue: UInt32(ATTR_CMN_ERROR)
+        )
+
         public static let dataProtectionClass = Self(
             name: "dataProtectionClass", rawValue: UInt32(ATTR_CMN_DATA_PROTECT_FLAGS)
         )
@@ -203,6 +210,7 @@ extension BSD {
 
         /// All known volume attributes.
         public static let allCases: [Self] = [
+            .info,
             .fileSystemType,
             .signature,
             .size,
@@ -223,12 +231,20 @@ extension BSD {
             .encodingsUsed,
             .capabilities,
             .uuid,
+            .mountExtendedFlags,
             .maximumSize,
             .minimumSize,
             .attributes,
             .fileSystemTypeName,
             .fileSystemSubtype,
+            .owner,
         ]
+
+        /// The manpage says this must be set when requesting any volume attributes, but the kernel doesn't require it.
+        /// It has no data in the attribute buffer.
+        public static let info = Self(
+            name: "info", rawValue: UInt32(ATTR_VOL_INFO)
+        )
 
         public static let fileSystemType = Self(
             name: "fileSystemType", rawValue: UInt32(ATTR_VOL_FSTYPE)
@@ -322,12 +338,20 @@ extension BSD {
             name: "attributes", rawValue: UInt32(ATTR_VOL_ATTRIBUTES)
         )
 
+        public static let mountExtendedFlags = Self(
+            name: "mountExtendedFlags", rawValue: UInt32(ATTR_VOL_MOUNTEXTFLAGS)
+        )
+
         public static let fileSystemTypeName = Self(
             name: "fileSystemTypeName", rawValue: UInt32(ATTR_VOL_FSTYPENAME)
         )
 
         public static let fileSystemSubtype = Self(
             name: "fileSystemSubtype", rawValue: UInt32(ATTR_VOL_FSSUBTYPE)
+        )
+
+        public static let owner = Self(
+            name: "owner", rawValue: UInt32(ATTR_VOL_OWNER)
         )
     }
 
@@ -376,7 +400,7 @@ extension BSD {
         )
 
         public static let ioBlockSize = Self(
-            name: "ioBlockSize", rawValue: UInt32(ATTR_DIR_ENTRYCOUNT)
+            name: "ioBlockSize", rawValue: UInt32(ATTR_DIR_IOBLOCKSIZE)
         )
 
         public static let logicalSize = Self(
@@ -410,12 +434,15 @@ extension BSD {
             .ioBlockSize,
             .clumpSize,
             .deviceType,
+            .fileType,
             .forkCount,
             .forkList,
             .dataLogicalSize,
             .dataPhysicalSize,
+            .dataExtents,
             .resourceLogicalSize,
             .resourcePhysicalSize,
+            .resourceExtents,
         ]
 
         public static let linkCount = Self(
@@ -442,6 +469,10 @@ extension BSD {
             name: "deviceType", rawValue: UInt32(ATTR_FILE_DEVTYPE)
         )
 
+        public static let fileType = Self(
+            name: "fileType", rawValue: UInt32(ATTR_FILE_FILETYPE)
+        )
+
         public static let forkCount = Self(
             name: "forkCount", rawValue: UInt32(ATTR_FILE_FORKCOUNT)
         )
@@ -458,6 +489,10 @@ extension BSD {
             name: "dataPhysicalSize", rawValue: UInt32(ATTR_FILE_DATAALLOCSIZE)
         )
 
+        public static let dataExtents = Self(
+            name: "dataExtents", rawValue: UInt32(ATTR_FILE_DATAEXTENTS)
+        )
+
         public static let resourceLogicalSize = Self(
             name: "resourceLogicalSize", rawValue: UInt32(ATTR_FILE_RSRCLENGTH)
         )
@@ -465,6 +500,11 @@ extension BSD {
         public static let resourcePhysicalSize = Self(
             name: "resourcePhysicalSize", rawValue: UInt32(ATTR_FILE_RSRCALLOCSIZE)
         )
+
+        public static let resourceExtents = Self(
+            name: "resourceExtents", rawValue: UInt32(ATTR_FILE_RSRCEXTENTS)
+        )
+
     }
 
     // MARK: - Extended Common Attributes

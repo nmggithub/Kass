@@ -78,7 +78,9 @@ extension attrlist {
                 UnsafeMutableRawPointer(listPointer),
                 lengthPointer,
                 MemoryLayout<UInt32>.size,
-                options.rawValue
+                // Without this, the kernel may only report the size of the attributes that fit (just the length
+                // field), instead of the size needed for all of them.
+                options.union(.reportFullSize).rawValue
             )
         )
         let buffer = UnsafeMutableRawPointer.allocate(

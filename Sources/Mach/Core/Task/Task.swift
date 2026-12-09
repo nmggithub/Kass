@@ -161,19 +161,21 @@ extension Mach.Task {
     }
 
     /// Gets the data of a kernelcache object.
+    /// - Note: The kernel maps the data into this task, which may not be the current task, so it's read with
+    /// ``Mach/VirtualMemoryManager/read(from:size:into:)`` and then unmapped.
     public func kernelcacheData(of kcObject: Mach.Port) throws -> Data {
         var address = mach_vm_address_t()
         var size = mach_vm_size_t()
         try Mach.call(
             task_map_kcdata_object_64(self.name, kcObject.name, &address, &size)
         )
-        guard let addressPointer = UnsafeRawPointer(bitPattern: Int(address)) else {
-            fatalError("`task_map_kcdata_object_64` returned a null pointer.")
+        let mappedPointer = UnsafeRawPointer(bitPattern: UInt(address))
+        defer { try? self.vm.deallocate(mappedPointer, size: size) }
+        var data = Data(count: Int(size))
+        try data.withUnsafeMutableBytes {
+            _ = try self.vm.read(from: mappedPointer, size: size, into: $0.baseAddress)
         }
-        return Data(
-            bytes: addressPointer,
-            count: Int(size)
-        )
+        return data
     }
 }
 

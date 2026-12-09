@@ -152,10 +152,10 @@ extension BSD {
         public static let allCases: [Self] = [.on, .off]
 
         /// Turns on the game mode for a process.
-        public static let on = Self(name: "on", rawValue: PRIO_DARWIN_GAME_MODE_OFF)
+        public static let on = Self(name: "on", rawValue: PRIO_DARWIN_GAME_MODE_ON)
 
         /// Turns off the game mode for a process.
-        public static let off = Self(name: "off", rawValue: PRIO_DARWIN_GAME_MODE_ON)
+        public static let off = Self(name: "off", rawValue: PRIO_DARWIN_GAME_MODE_OFF)
     }
 
     /// Gets the game mode of a process with a given ID.
@@ -192,10 +192,10 @@ extension BSD {
         public static let allCases: [Self] = [.on, .off]
 
         /// Turns on the CarPlay mode for a process.
-        public static let on = Self(name: "on", rawValue: PRIO_DARWIN_CARPLAY_MODE_OFF)
+        public static let on = Self(name: "on", rawValue: PRIO_DARWIN_CARPLAY_MODE_ON)
 
         /// Turns off the CarPlay mode for a process.
-        public static let off = Self(name: "off", rawValue: PRIO_DARWIN_CARPLAY_MODE_ON)
+        public static let off = Self(name: "off", rawValue: PRIO_DARWIN_CARPLAY_MODE_OFF)
     }
 
     /// Gets the CarPlay mode of a process with a given ID.

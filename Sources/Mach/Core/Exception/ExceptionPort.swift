@@ -57,9 +57,6 @@ extension Mach {
         /// The name of the exception behavior, if it can be determined.
         public let name: String?
 
-        /// The actual raw value of the exception behavior (with flags).
-        private let rawValueWithFlags: UInt32
-
         /// Extracts the raw value of the exception behavior (without flags).
         private static func behaviorValueWithoutFlags(_ value: exception_behavior_t)
             -> exception_behavior_t
@@ -79,36 +76,31 @@ extension Mach {
         /// Represents an exception behavior with an optional name.
         public init(name: String?, rawValue: exception_behavior_t) {
             self.name = name
-            self.rawValue = Self.behaviorValueWithoutFlags(rawValue)
-            self.rawValueWithFlags = UInt32(bitPattern: rawValue)
+            self.rawValue = rawValue
         }
 
-        /// Represents an option with a raw value, taking one of the known cases if the raw value matches one.
+        /// Represents an option with a raw value, taking the name of one of the known cases if the raw value
+        /// (without flags) matches one.
         public init(rawValue: RawValue) {
-            guard
-                let value = Self.allCases.first(
-                    where: { $0.rawValue == Self.behaviorValueWithoutFlags(rawValue) }
-                )
-            else {
-                self.init(name: nil, rawValue: rawValue)
-                return
-            }
-            self = value
+            let name = Self.allCases.first(
+                where: { $0.rawValue == Self.behaviorValueWithoutFlags(rawValue) }
+            )?.name
+            self.init(name: name, rawValue: rawValue)
         }
 
-        /// The raw value of the exception behavior.
+        /// The raw value of the exception behavior, including any flags.
         public let rawValue: exception_behavior_t
 
         public var backtracePreferred: Bool {
-            self.rawValueWithFlags & UInt32(MACH_EXCEPTION_BACKTRACE_PREFERRED) != 0
+            UInt32(bitPattern: self.rawValue) & UInt32(MACH_EXCEPTION_BACKTRACE_PREFERRED) != 0
         }
 
         public var additionalErrors: Bool {
-            self.rawValueWithFlags & UInt32(MACH_EXCEPTION_ERRORS) != 0
+            UInt32(bitPattern: self.rawValue) & UInt32(MACH_EXCEPTION_ERRORS) != 0
         }
 
         public var codes: Bool {
-            self.rawValueWithFlags & MACH_EXCEPTION_CODES != 0
+            UInt32(bitPattern: self.rawValue) & MACH_EXCEPTION_CODES != 0
         }
 
         /// All known exception behaviors.

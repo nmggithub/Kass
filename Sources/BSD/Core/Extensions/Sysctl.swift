@@ -72,7 +72,8 @@ extension BSD {
         }
         try BSD.call(
             Darwin.sysctl(
-                &mibNameArray, UInt32(mibNameArray.count), nil, nil, valuePointer, value.count
+                &mibNameArray, UInt32(mibNameArray.count), nil, nil, valuePointer,
+                value.count * MemoryLayout<DataType>.stride
             )
         )
     }
