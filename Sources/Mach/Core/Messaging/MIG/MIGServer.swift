@@ -2,16 +2,10 @@ import Darwin.Mach
 import Foundation
 
 extension Mach {
-    /// An error reply payload for a MIG routine.
-    private struct MIGErrorReplyPayload: Mach.MIGPayloadWithNDR {
-        let NDR = NDR_record_t()
-        var returnCode: kern_return_t
-    }
-
     /// A handler for a MIG server routine.
     public struct MIGServerRoutineHandler {
-        /// The handler with untyped messages.
-        let untypedHandler: (Mach.Message) throws -> Mach.Message
+        /// The handler, which parses the received message as the routine's request type.
+        let untypedHandler: (UnsafeMutablePointer<mach_msg_header_t>) throws -> Mach.Message
 
         /// Initializes a new routine handler.
         public init<RequestPayload: Mach.MIGPayload, ReplyPayload: Mach.MIGPayload>(
@@ -21,10 +15,9 @@ extension Mach {
             _ typedHandler:
                 @escaping (Mach.MIGRequest<RequestPayload>) throws -> Mach.MIGReply<ReplyPayload>
         ) {
-            self.untypedHandler = { incomingMessage in
-                let typedMessage = incomingMessage.withUnsafeSerializedMessage {
-                    Mach.MIGRequest<RequestPayload>.init(headerPointer: $0)
-                }
+            self.untypedHandler = { incomingMessageHeader in
+                let typedMessage = Mach.MIGRequest<RequestPayload>(
+                    headerPointer: incomingMessageHeader)
                 guard
                     // If the payload type is not Never, it should have been recovered
                     //  from the above initializer. If it is Never, it should be nil.
@@ -45,8 +38,7 @@ extension Mach {
                     // If any of the above checks fail, we tell the
                     //  client that their arguments were invalid.
                     return Mach.MIGReply(
-                        typedPayload: Mach.MIGErrorReplyPayload(returnCode: MIG_BAD_ARGUMENTS)
-                    )
+                        typedPayload: Mach.MIGReturnCodePayload(returnCode: MIG_BAD_ARGUMENTS))
 
                 }
                 return try typedHandler(typedMessage)
@@ -82,8 +74,10 @@ extension Mach {
         }
 
         /// Gets the reply for an incoming message.
-        private func getReplyFor(incomingMessage: Mach.Message) -> Mach.Message {
-            let routineIndex = incomingMessage.header.msgh_id - self.baseRoutineID
+        private func getReplyFor(
+            incomingMessageHeader: UnsafeMutablePointer<mach_msg_header_t>
+        ) -> Mach.Message {
+            let routineIndex = incomingMessageHeader.pointee.msgh_id - self.baseRoutineID
             guard
                 self.routinesHandlers.indices.contains(Int(routineIndex)),
                 let routineHandler = self.routinesHandlers[Int(routineIndex)]
@@ -91,25 +85,24 @@ extension Mach {
                 // If we don't have a handler for the routine, we tell
                 //  the client that their routine ID was invalid.
                 return Mach.MIGReply(
-                    typedPayload: Mach.MIGErrorReplyPayload(returnCode: MIG_BAD_ID)
-                )
+                    typedPayload: Mach.MIGReturnCodePayload(returnCode: MIG_BAD_ID))
             }
-            do { return try routineHandler.untypedHandler(incomingMessage) } catch {
+            do { return try routineHandler.untypedHandler(incomingMessageHeader) } catch {
                 let errorCode = (error as NSError).code
                 return Mach.MIGReply(
-                    typedPayload: Mach.MIGErrorReplyPayload(returnCode: Int32(errorCode))
-                )
+                    typedPayload: Mach.MIGReturnCodePayload(returnCode: Int32(errorCode)))
             }
         }
 
         /// Replies to an incoming message.
-        private func replyTo(incomingMessage: Mach.Message) throws {
-            let replyMessage = self.getReplyFor(incomingMessage: incomingMessage)
-            replyMessage.header.msgh_id = incomingMessage.header.msgh_id + 100
+        private func replyTo(incomingMessageHeader: UnsafeMutablePointer<mach_msg_header_t>) throws
+        {
+            let replyMessage = self.getReplyFor(incomingMessageHeader: incomingMessageHeader)
+            replyMessage.header.msgh_id = incomingMessageHeader.pointee.msgh_id + 100
             try Mach.Message.send(
                 replyMessage,
                 // We send the reply message to the port that sent the request.
-                to: incomingMessage.header.remotePort,
+                to: incomingMessageHeader.pointee.remotePort,
                 // We move back our send-once right to the sender.
                 withDisposition: .moveSendOnce
             )
@@ -138,11 +131,25 @@ extension Mach {
 
             /// Listens for incoming messages and replies to them.
             override func main() {
+                // We receive into a raw buffer (reused for every request) instead of a `Mach.Message`, because the
+                // request type depends on the routine ID. Each routine's handler parses the buffer as its own type.
+                let bufferSize = Mach.Message.maxReceiveSize
+                let buffer = UnsafeMutableRawPointer.allocate(
+                    byteCount: bufferSize, alignment: MemoryLayout<mach_msg_header_t>.alignment
+                )
+                defer { buffer.deallocate() }
+                let incomingMessageHeader = buffer.bindMemory(
+                    to: mach_msg_header_t.self, capacity: 1)
                 while true {
                     do {
-                        let incomingMessage =
-                            try Mach.Message.receive(from: server, options: receiveOptions)
-                        try server.replyTo(incomingMessage: incomingMessage)
+                        try Mach.Message.message(
+                            incomingMessageHeader,
+                            options: receiveOptions.subtracting(.send).union(.receive),
+                            sendSize: 0, receiveSize: mach_msg_size_t(bufferSize),
+                            receivePort: server, timeout: MACH_MSG_TIMEOUT_NONE,
+                            notifyPort: Mach.Port.Nil
+                        )
+                        try server.replyTo(incomingMessageHeader: incomingMessageHeader)
                     } catch { errorHandler?(error) }
                 }
             }

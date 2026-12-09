@@ -21,6 +21,7 @@ extension Mach {
         }
 
         /// Performs a MIG routine.
+        /// - Note: The reply to such a routine only has a return code (see ``Mach/MIGReturnCodePayload``).
         @discardableResult
         public func doRoutine(
             _ routineIndex: mach_msg_id_t,
@@ -29,11 +30,11 @@ extension Mach {
             serverErrorDomain: String? = nil,
             additionalOptions: Mach.MessageOptions = [],
             timeout: mach_msg_timeout_t = MACH_MSG_TIMEOUT_NONE
-        ) throws -> MIGReply<Never> {
+        ) throws -> MIGReply<Mach.MIGReturnCodePayload> {
             try self.doRoutine(
                 routineIndex,
                 request: request,
-                replyPayloadType: Never.self,
+                replyPayloadType: Mach.MIGReturnCodePayload.self,
                 replyPort: replyPort,
                 serverErrorDomain: serverErrorDomain,
                 additionalOptions: additionalOptions,
@@ -82,39 +83,43 @@ extension Mach {
                 throw Mach.MIGError(.typeError)
             }
 
-            // If the reply is not complex and the same size as a MIG reply error, we
-            // assume it is a reply error and parse it as such.
-            if !reply.header.bits.isMessageComplex
+            // This is `nil` for a simple reply too short to contain a return code.
+            let returnCode = reply.returnCode
+
+            // Like MIG-generated code, we accept a reply if it either has the expected payload, or is an error reply
+            // (simple, sized as `mig_reply_error_t`, and with a return code other than `KERN_SUCCESS`).
+            let isErrorReply =
+                !reply.header.bits.isMessageComplex
                 && reply.header.msgh_size == MemoryLayout<mig_reply_error_t>.size
+                && returnCode != KERN_SUCCESS
+            let hasExpectedOutput =
+                ReplyPayload.self == Never.self
+                ? (reply.payload?.isEmpty ?? true) : reply.typedPayload != nil
+            guard
+                isErrorReply || hasExpectedOutput,
+                // A simple reply always has a return code, so its payload type must include one (see
+                // `MIGReturnCodePayload` and `MIGPayloadWithReturnCode`).
+                let returnCode
+            else { throw Mach.MIGError(.typeError) }
+
+            // The return code is `KERN_SUCCESS` for complex replies, which don't carry one.
+            if returnCode == KERN_SUCCESS { return reply }
+
+            // If the return code is a MIG error code, we throw a MIG error.
+            if let matchingMIGErrorCode = Mach.MIGErrorCode.allCases
+                .first(where: { $0.rawValue == returnCode })
             {
-                try reply.withUnsafeSerializedMessage {
-                    try $0.withMemoryRebound(to: mig_reply_error_t.self, capacity: 1) {
-                        let replyError = $0.pointee
-                        // The name "reply error" is actually a bit of a misnomer. If the return code
-                        // is `KERN_SUCCESS`, there was no error. We return early in this case.
-                        if replyError.RetCode == KERN_SUCCESS { return }
+                // The `noReply` case is not actually an error, just the absence of
+                // a defined reply. We return early as if there was no error.
+                if matchingMIGErrorCode == .noReply { return reply }
 
-                        // If the return code is a MIG error code, we throw a MIG error.
-                        if let matchingMIGErrorCode = Mach.MIGErrorCode.allCases
-                            .first(where: { $0.rawValue == replyError.RetCode })
-                        {
-                            // The `noReply` case is not actually an error, just the absence of
-                            // a defined reply. We return early as if there was no error.
-                            if matchingMIGErrorCode == .noReply { return }
-
-                            // Otherwise, we throw a MIG error.
-                            throw Mach.MIGError(matchingMIGErrorCode)
-                        }
-
-                        // If it's not a MIG error code, we throw a generic error with (if available)
-                        // the user-provided error domain.
-                        throw NSError(
-                            domain: serverErrorDomain ?? "", code: Int(replyError.RetCode)
-                        )
-                    }
-                }
+                // Otherwise, we throw a MIG error.
+                throw Mach.MIGError(matchingMIGErrorCode)
             }
-            return reply
+
+            // If it's not a MIG error code, we throw a generic error with (if available)
+            // the user-provided error domain.
+            throw NSError(domain: serverErrorDomain ?? "", code: Int(returnCode))
         }
     }
 }

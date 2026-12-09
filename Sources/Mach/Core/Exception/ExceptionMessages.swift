@@ -2,7 +2,9 @@ import Darwin.Mach
 
 extension Mach {
     /// A message sent when an exception occurs using the ``Mach/ExceptionBehavior/default`` exception behavior.
-    public class DefaultExceptionMessage: Mach.MIGReply<Mach.DefaultExceptionMessage.PayloadType> {
+    // This is the `exception_raise` request that the kernel sends to the exception port.
+    public class DefaultExceptionMessage: Mach.MIGRequest<Mach.DefaultExceptionMessage.PayloadType>
+    {
         /// An exception message payload.
         public struct PayloadType: Mach.MIGPayload, Mach.TrivialMessagePayload {
             public let NDR: NDR_record_t
