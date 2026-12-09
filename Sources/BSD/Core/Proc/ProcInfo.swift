@@ -204,6 +204,27 @@
             }
         }
 
+        /// Calls a `proc_info` flavor that returns a number of elements (instead of a number of bytes).
+        /// - Note: The buffer holds `maxCount` elements, so a single call gets every element the kernel will copy
+        /// out. The returned array keeps that capacity, as it isn't copied into a smaller one.
+        /// - Parameters:
+        ///   - maxCount: The most elements the kernel will copy out for the flavor.
+        ///   - call: Calls `proc_info` with the given buffer and returns the result.
+        public static func infoReturningCount<Element: BitwiseCopyable>(
+            of type: Element.Type = Element.self,
+            maxCount: Int,
+            _ call: (UnsafeMutableRawBufferPointer) throws -> Int32
+        ) throws -> [Element] {
+            // The kernel takes the buffer size as an `Int32`.
+            let capacity = min(maxCount, Int(Int32.max) / MemoryLayout<Element>.stride)
+            return try [Element](unsafeUninitializedCapacity: capacity) {
+                buffer, initializedCount in
+                // Some flavors return the total number of elements, which can be more than were copied out.
+                let returnedCount = Int(try call(UnsafeMutableRawBufferPointer(buffer)))
+                initializedCount = min(returnedCount, capacity)
+            }
+        }
+
         /// Gets the kernel message buffer.
         /// - Note: This must be called with root privileges.
         public static func getKernelMessageBuffer(largeBuffer: Bool = true) throws -> Data {

@@ -693,10 +693,10 @@
         /// Gets recursive information about a virtual memory region in the task's address space.
         public func regionRecurse(
             _ pointer: inout UnsafeRawPointer?, depth: inout UInt32
-        ) throws -> (data: vm_region_submap_info_64_t, size: mach_vm_size_t) {
+        ) throws -> (data: vm_region_submap_info_64, size: mach_vm_size_t) {
             var address = try Mach.VirtualMemoryManager.unsafeRawPointerToMachVMAddress(pointer)
             var size: mach_vm_size_t = 0
-            let data = try Mach.callWithCountInOut(type: vm_region_submap_info_64_t.self) {
+            let data = try Mach.callWithCountInOut(type: vm_region_submap_info_64.self) {
                 array, count in
                 return mach_vm_region_recurse(
                     self.task.name, &address, &size, &depth, array, &count

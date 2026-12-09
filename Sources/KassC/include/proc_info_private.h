@@ -62,6 +62,13 @@ typedef struct
 	uint64_t rtftype;	  // fault type
 } vm_rtfault_record_t;
 
+// Taken from `osfmk/vm/vm_fault.c` in the XNU kernel source code.
+// The kernel's actual record count is a `TUNABLE` that defaults to this, but can be changed with the
+// `vm_rtfault_records` boot-arg.
+#define VMRTF_DEFAULT_BUFSIZE (4096)
+// Swift can't import this one (because of `sizeof`), so Swift code has to compute it from `VMRTF_DEFAULT_BUFSIZE`.
+#define VMRTF_NUM_RECORDS_DEFAULT (VMRTF_DEFAULT_BUFSIZE / sizeof(vm_rtfault_record_t))
+
 __BEGIN_DECLS
 
 struct proc_uniqidentifierinfo

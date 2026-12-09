@@ -62,7 +62,7 @@ extension Mach {
         public static let extmod = Self(rawValue: task_flavor_t(TASK_EXTMOD_INFO))
 
         /// Basic information about the task.
-        public static let basic = Self(rawValue: task_flavor_t(TASK_BASIC_INFO))
+        public static let basic = Self(rawValue: task_flavor_t(MACH_TASK_BASIC_INFO))
 
         /// Information about the task's power usage.
         public static let power = Self(rawValue: task_flavor_t(TASK_POWER_INFO))

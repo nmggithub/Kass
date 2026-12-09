@@ -136,7 +136,12 @@ extension Mach.Clock: Clock, @unchecked Sendable {
     /// - Warning: This property will crash the program if the kernel call fails.
     /// - Important: This actually returns the current resolution of the clock, as the minimum resolution
     /// attribute is basically deprecated. Given that the resolution cannot change, this should be fine.
-    public var minimumResolution: Duration { try! .init(self.clockAttributes.get(.resolution)) }
+    public var minimumResolution: Duration {
+        let nanoseconds: clock_res_t = try! self.clockAttributes.get(.resolution)
+        let (seconds, remainder) = nanoseconds.quotientAndRemainder(
+            dividingBy: clock_res_t(NSEC_PER_SEC))
+        return .init(mach_timespec(tv_sec: UInt32(seconds), tv_nsec: remainder))
+    }
 
     /// ***Unsafe.*** Sleeps until a given time.
     /// - Warning: This function will crash the program if the kernel call fails.

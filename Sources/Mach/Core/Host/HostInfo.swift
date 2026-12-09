@@ -99,7 +99,7 @@ extension Mach.HostInfoManager {
     }
 
     /// Information about purgeable virtual memory on the host.
-    public var vmPurgeable: vm_purgeable_info_t { get throws { try self.get(.vmPurgeable) } }
+    public var vmPurgeable: vm_purgeable_info { get throws { try self.get(.vmPurgeable) } }
 
     /// Whether the host can has debugger.
     /// - Note: Yes, this is what it's actually called in the kernel.

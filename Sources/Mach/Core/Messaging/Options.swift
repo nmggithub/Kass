@@ -43,25 +43,22 @@ extension Mach {
         public var name: String?
 
         /// Represents a trailer type with an optional name.
-        public init(name: String?, rawValue: UInt32) {
+        public init(name: String?, rawValue: mach_msg_trailer_type_t) {
             self.name = name
             self.rawValue = rawValue
         }
 
-        /// The unshifted raw value of the trailer type.
-        private var unshiftedRawValue: UInt32 = 0
-
-        /// The raw value of the trailer type.
-        public var rawValue: mach_msg_trailer_type_t {
-            get { mach_msg_trailer_type_t((unshiftedRawValue & 0xf) << 28) }
-            set { unshiftedRawValue = UInt32(newValue) }
-        }
+        /// The raw value of the trailer type, shifted into place (like `MACH_RCV_TRAILER_TYPE`).
+        /// - Note: This may also include trailer elements the type was combined with (like `MACH_RCV_TRAILER_ELEMENTS`).
+        public let rawValue: mach_msg_trailer_type_t
 
         /// All known trailer types.
         public static let allCases: [Self] = [.format0]
 
-        public static let format0 =
-            Self(name: "format0", rawValue: mach_msg_trailer_type_t(MACH_MSG_TRAILER_FORMAT_0))
+        public static let format0 = Self(
+            name: "format0",
+            rawValue: mach_msg_trailer_type_t(MACH_MSG_TRAILER_FORMAT_0) << 28
+        )
     }
 }
 extension Mach.MessageOptions {
@@ -71,26 +68,21 @@ extension Mach.MessageOptions {
 }
 
 extension Mach {
-    /// A set of trailer elements to receive with a message.
-    public struct TrailerElements: OptionSet, KassHelpers.NamedOptionEnum {
+    /// The trailer elements to receive with a message.
+    /// - Note: This is a level, not a set of flags: each level includes the elements of the levels below it.
+    public struct TrailerElements: KassHelpers.NamedOptionEnum {
         /// The name of the elements, if it can be determined.
         public var name: String?
 
-        /// Represents a trailer elements with an optional name.
-        public init(name: String?, rawValue: UInt32) {
+        /// Represents trailer elements with an optional name.
+        public init(name: String?, rawValue: mach_msg_trailer_type_t) {
             self.name = name
             self.rawValue = rawValue
         }
 
-        /// The unshifted raw value of the trailer elements.
-        private var unshiftedRawValue: UInt32 = 0
-
-        /// The raw value of the trailer elements.
+        /// The raw value of the trailer elements, shifted into place (like `MACH_RCV_TRAILER_ELEMENTS`).
         /// - Note: This is defined as a `mach_msg_trailer_type_t` for better compatibility with `mach_port_peek` API.
-        public var rawValue: mach_msg_trailer_type_t {
-            get { mach_msg_trailer_type_t((unshiftedRawValue & 0xf) << 24) }
-            set { unshiftedRawValue = UInt32(newValue) }
-        }
+        public let rawValue: mach_msg_trailer_type_t
 
         /// All known trailer elements.
         public static let allCases: [Self] = [
@@ -99,38 +91,38 @@ extension Mach {
 
         public static let null = Self(
             name: "null",
-            rawValue: mach_msg_trailer_type_t(MACH_RCV_TRAILER_NULL)
+            rawValue: mach_msg_trailer_type_t(MACH_RCV_TRAILER_NULL) << 24
         )
 
         public static let sequenceNumber = Self(
             name: "sequenceNumber",
-            rawValue: mach_msg_trailer_type_t(MACH_RCV_TRAILER_SEQNO)
+            rawValue: mach_msg_trailer_type_t(MACH_RCV_TRAILER_SEQNO) << 24
         )
 
         public static let sender = Self(
             name: "sender",
-            rawValue: mach_msg_trailer_type_t(MACH_RCV_TRAILER_SENDER)
+            rawValue: mach_msg_trailer_type_t(MACH_RCV_TRAILER_SENDER) << 24
         )
 
         public static let audit = Self(
             name: "audit",
-            rawValue: mach_msg_trailer_type_t(MACH_RCV_TRAILER_AUDIT)
+            rawValue: mach_msg_trailer_type_t(MACH_RCV_TRAILER_AUDIT) << 24
         )
 
         public static let context = Self(
             name: "context",
-            rawValue: mach_msg_trailer_type_t(MACH_RCV_TRAILER_CTX)
+            rawValue: mach_msg_trailer_type_t(MACH_RCV_TRAILER_CTX) << 24
         )
 
         public static let mac = Self(
             name: "mac",
             // Despite the difference in naming, this *is* the correct constant.
-            rawValue: mach_msg_trailer_type_t(MACH_RCV_TRAILER_AV)
+            rawValue: mach_msg_trailer_type_t(MACH_RCV_TRAILER_AV) << 24
         )
 
         public static let labels: Self = Self(
             name: "labels",
-            rawValue: mach_msg_trailer_type_t(MACH_RCV_TRAILER_LABELS)
+            rawValue: mach_msg_trailer_type_t(MACH_RCV_TRAILER_LABELS) << 24
         )
     }
 }

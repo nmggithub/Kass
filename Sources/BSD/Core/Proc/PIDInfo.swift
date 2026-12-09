@@ -264,7 +264,7 @@
             /// Gets information about a thread for the process.
             /// - Note: The `tsdAddress` parameter is a pointer to the thread-specific data (TSD) for the thread. These
             /// addresses can be retrieved using ```tsdAddresses```.
-            public func threadInfo(tsdAddress: UnsafeRawPointer) throws -> [UnsafeRawPointer] {
+            public func threadInfo(tsdAddress: UnsafeRawPointer) throws -> proc_threadinfo {
                 let tsdAddressAsUInt64 = UInt64(UInt(bitPattern: tsdAddress))
                 return try self.info(flavor: .threadInfo, arg: tsdAddressAsUInt64)
             }
@@ -347,8 +347,10 @@
             }
 
             /// Gets information about a thread in the process.
+            /// - Note: The `threadID` parameter is the thread's unique 64-bit ID. These IDs can be retrieved
+            /// using ``threadIDs``.
             public func threadInfo(threadID: UInt64) throws -> proc_threadinfo {
-                try self.info(flavor: .threadInfo, arg: threadID)
+                try self.info(flavor: .threadID64Info, arg: threadID)
             }
 
             // MARK: - Private Flavor Getters
@@ -409,22 +411,22 @@
 
             /// The list of user pointers for the process.
             public var userPointers: [UnsafeRawPointer?] {
-                get throws {  // The largest buffer size is `Int32.max`, so the maximum count is that
-                    // divided by the size of a user pointer.
-                    let maxUserPointersPerProc = Int(Int32.max) / MemoryLayout<UInt64>.size
-                    let rawPointers: [UInt64] = try self.info(
-                        flavor: .listUserPointers, count: maxUserPointersPerProc)
+                get throws {
+                    // This is `MAX_UPTRS`, which is private to `bsd/kern/proc_info.c` in XNU.
+                    let maxUserPointers = 16392
+                    let rawPointers: [UInt64] = try BSD.Proc.infoReturningCount(
+                        maxCount: maxUserPointers
+                    ) { try self.info(flavor: .listUserPointers, bufferPointer: $0) }
                     return rawPointers.map { UnsafeRawPointer(bitPattern: Int($0)) }
                 }
             }
 
             /// The list of dynamic queues for the process.
             public var dynamicQueues: [kqueue_id_t] {
-                get throws {  // The largest buffer size is `Int32.max`, so the maximum count is that
-                    // divided by the size of a queue ID.
-                    let maxDynamicQueuesPerProc = Int(Int32.max) / MemoryLayout<UInt64>.size
-                    return try self.info(
-                        flavor: .listDynamicQueues, count: Int(maxDynamicQueuesPerProc))
+                get throws {
+                    try BSD.Proc.infoReturningCount(maxCount: Int(PROC_PIDDYNKQUEUES_MAX)) {
+                        try self.info(flavor: .listDynamicQueues, bufferPointer: $0)
+                    }
                 }
             }
 
@@ -439,13 +441,20 @@
             }
 
             /// Fault records for threads in the process that use real-time scheduling.
+            /// - Note: The kernel only allows this for the current process.
+            /// - Warning: The kernel keeps these records in a system-wide ring buffer, whose size is a `TUNABLE`
+            /// (`vmrtf_num_records` in XNU's `osfmk/vm/vm_fault.c`). We assume it has its default size
+            /// (`VMRTF_NUM_RECORDS_DEFAULT`), so this may miss records if the `vm_rtfault_records` boot-arg is
+            /// set, or if a future kernel changes the default.
             public var vmRealtimeFaultRecords: [vm_rtfault_record_t] {
-                get throws {  // The largest buffer size is `Int32.max`, so the maximum count is that
-                    // divided by the size of a fault record.
-                    let maxDynamicQueuesPerProc =
-                        Int(Int32.max) / MemoryLayout<vm_rtfault_record_t>.size
-                    return try self.info(
-                        flavor: .vmRealtimeFaultInfo, count: maxDynamicQueuesPerProc)
+                get throws {
+                    // TODO: Consider reading the actual size from the `vm_rtfault_records` boot-arg.
+                    // This is `VMRTF_NUM_RECORDS_DEFAULT`, which Swift can't import.
+                    let maxRecords =
+                        Int(VMRTF_DEFAULT_BUFSIZE) / MemoryLayout<vm_rtfault_record_t>.size
+                    return try BSD.Proc.infoReturningCount(maxCount: maxRecords) {
+                        try self.info(flavor: .vmRealtimeFaultInfo, bufferPointer: $0)
+                    }
                 }
             }
 

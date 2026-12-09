@@ -177,7 +177,11 @@
             // MARK: - Private Flavor Getters
 
             public var kqueueExtInfo: [kevent_extinfo] {
-                get throws { try self.info(flavor: .kqueueExtInfo) }
+                get throws {
+                    try BSD.Proc.infoReturningCount(maxCount: Int(PROC_PIDFDKQUEUE_KNOTES_MAX)) {
+                        try self.info(flavor: .kqueueExtInfo, bufferPointer: $0)
+                    }
+                }
             }
         }
     }
