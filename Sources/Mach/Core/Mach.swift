@@ -45,10 +45,15 @@ extension Mach {
         var count = mach_msg_type_number_t(
             MemoryLayout<DataType>.size / MemoryLayout<ArrayElement>.size
         )
-        let array = try self.callWithCountInOut(count: &count, call)
-        return array.withUnsafeBytes { arrayBytes in
-            arrayBytes.load(as: DataType.self)
-        }
+        // Like a C caller's zeroed struct: the kernel may fill fewer elements than requested (for example, the
+        // newest revision of a versioned flavor that it knows about), and the rest of the value stays zero.
+        let buffer = UnsafeMutableRawPointer.allocate(
+            byteCount: MemoryLayout<DataType>.size, alignment: MemoryLayout<DataType>.alignment
+        )
+        defer { buffer.deallocate() }
+        buffer.initializeMemory(as: UInt8.self, repeating: 0, count: MemoryLayout<DataType>.size)
+        try Mach.call(call(buffer.bindMemory(to: ArrayElement.self, capacity: Int(count)), &count))
+        return buffer.load(as: DataType.self)
     }
 
     /// A function that executes a kernel call expecting an array of a specified type, passing an array pointer and count.
@@ -60,10 +65,21 @@ extension Mach {
     public static func callWithCountIn<ArrayElement: BitwiseCopyable>(
         array: [ArrayElement], _ call: CountInCallBlock<ArrayElement>
     ) throws {
-        let rawArray = UnsafeMutablePointer<ArrayElement>.allocate(capacity: Int(array.count))
-        defer { rawArray.deallocate() }
-        rawArray.initialize(from: array, count: array.count)
-        try Mach.call(call(rawArray, mach_msg_type_number_t(array.count)))
+        try array.withUnsafeBufferPointer { buffer in
+            // The kernel calls take a mutable pointer, but they only read the array (MIG copies it into the request
+            // message), so the array's own storage can be passed without copying it.
+            guard let baseAddress = buffer.baseAddress else {
+                // An empty array may not have storage, but the calls still need a valid pointer.
+                let placeholder = UnsafeMutablePointer<ArrayElement>.allocate(capacity: 1)
+                defer { placeholder.deallocate() }
+                return try Mach.call(call(placeholder, 0))
+            }
+            try Mach.call(
+                call(
+                    UnsafeMutablePointer(mutating: baseAddress),
+                    mach_msg_type_number_t(buffer.count))
+            )
+        }
     }
 
     /// Executes a kernel call with a value expressed as an array of a specified type.
@@ -73,13 +89,12 @@ extension Mach {
         let count = mach_msg_type_number_t(
             MemoryLayout<DataType>.size / MemoryLayout<ArrayElement>.size
         )
-        try withUnsafePointer(to: value) { valuePointer in
+        // The kernel calls take a mutable pointer, so we need a mutable copy of the value to point to. It's only a
+        // stack copy of the value itself (there's no heap allocation), and the kernel only reads it.
+        var value = value
+        try withUnsafeMutablePointer(to: &value) { valuePointer in
             try valuePointer.withMemoryRebound(to: ArrayElement.self, capacity: Int(count)) {
-                arrayPointer in
-                try self.callWithCountIn(
-                    array: Array(UnsafeBufferPointer(start: arrayPointer, count: Int(count))),
-                    call
-                )
+                try Mach.call(call($0, count))
             }
         }
     }
