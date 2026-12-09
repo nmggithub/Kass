@@ -35,11 +35,11 @@ extension Mach {
             /// ARM state (32-bit).
             public static func arm32(_ state: arm_thread_state32_t)
                 -> ThreadState<arm_thread_state32_t>
-            { .init(flavorKey: ARM_THREAD_STATE, data: state) }
+            { .init(flavorKey: ARM_THREAD_STATE32, data: state) }
 
             /// ARM state (32-bit).
             public static var arm32: ThreadState<arm_thread_state32_t> {
-                .init(flavorKey: ARM_THREAD_STATE, data: nil)
+                .init(flavorKey: ARM_THREAD_STATE32, data: nil)
             }
 
             /// ARM state (64-bit).

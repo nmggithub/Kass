@@ -11,7 +11,7 @@ extension Mach {
                     capacity: Int(namesCount)
                 )
                 try Mach.call(
-                    mach_port_get_set_status(self.name, self.owningTask.name, &names, &namesCount)
+                    mach_port_get_set_status(self.owningTask.name, self.name, &names, &namesCount)
                 )
                 return Set(
                     (0..<Int(namesCount)).map {
