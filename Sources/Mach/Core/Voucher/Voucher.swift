@@ -209,7 +209,8 @@ extension Mach {
             // `mach_types.defs`). The kernel caps its reply at the size we pass in, and the MIG stub copies the reply
             // into our buffer, so the buffer must be at least as large as the size we pass in.
             let maximumContentSize = 4096
-            let outContentPointer = mach_voucher_attr_content_t.allocate(capacity: maximumContentSize)
+            let outContentPointer = mach_voucher_attr_content_t.allocate(
+                capacity: maximumContentSize)
             defer { outContentPointer.deallocate() }
             var outContentSize = mach_voucher_attr_content_size_t(maximumContentSize)
             try Mach.call(

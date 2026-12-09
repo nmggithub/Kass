@@ -43,17 +43,44 @@ extension Mach.Message {
         timeout: mach_msg_timeout_t = MACH_MSG_TIMEOUT_NONE,
         notifyPort: Mach.Port = Mach.Port.Nil
     ) throws {
-        try Mach.call(
-            mach_msg(
-                messageBuffer,
-                options.rawValue,
-                sendSize,
-                receiveSize,
-                receivePort.name,
-                timeout,
-                notifyPort.name
-            )
+        let result = mach_msg(
+            messageBuffer,
+            options.rawValue,
+            sendSize,
+            receiveSize,
+            receivePort.name,
+            timeout,
+            notifyPort.name
         )
+        // If sending fails after the kernel copied the message in, it returns the message to the buffer as if it were
+        // received ("pseudo-receive" in XNU), so the rights and memory it carries are ours again. Like libsyscall's
+        // `mach_msg_server`, we destroy the message for the errors where this happens.
+        if options.contains(.send) {
+            switch result & ~MACH_MSG_MASK {
+            case MACH_SEND_INVALID_DEST, MACH_SEND_TIMED_OUT, MACH_SEND_INTERRUPTED:
+                Self.destroyUnsentMessage(messageBuffer)
+            default: break
+            }
+        }
+        try Mach.call(result)
+    }
+
+    /// Destroys a message that the kernel returned after failing to send it.
+    /// - Note: This mirrors `mach_msg_server_consume_unsent_message` in libsyscall: `mach_msg_destroy` doesn't handle
+    /// the local port, so a send or send-once right moved into it is deallocated separately.
+    private static func destroyUnsentMessage(_ header: UnsafeMutablePointer<mach_msg_header_t>) {
+        let localPort = header.pointee.msgh_local_port
+        // `MACH_PORT_VALID`: neither `MACH_PORT_NULL` nor `MACH_PORT_DEAD`.
+        if localPort != MACH_PORT_NULL && localPort != mach_port_t.max {
+            switch header.pointee.msgh_bits >> 8 & 0x1f {  // `MACH_MSGH_BITS_LOCAL`
+            case mach_msg_bits_t(MACH_MSG_TYPE_MOVE_SEND),
+                mach_msg_bits_t(MACH_MSG_TYPE_MOVE_SEND_ONCE):
+                mach_port_deallocate(mach_task_self_, localPort)
+                header.pointee.msgh_local_port = mach_port_t(MACH_PORT_NULL)
+            default: break
+            }
+        }
+        mach_msg_destroy(header)
     }
 
     /// Sends a message.

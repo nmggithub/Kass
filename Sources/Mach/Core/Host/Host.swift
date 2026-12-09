@@ -29,6 +29,7 @@ extension Mach {
                 let bootInfoStr = UnsafeMutablePointer<CChar>.allocate(
                     capacity: Int(KERNEL_BOOT_INFO_MAX)
                 )
+                defer { bootInfoStr.deallocate() }
                 try Mach.call(host_get_boot_info(self.name, bootInfoStr))
                 return String(cString: bootInfoStr)
             }
@@ -38,8 +39,9 @@ extension Mach {
         public var kernelVersion: String {
             get throws {
                 let kernelVersionStr = UnsafeMutablePointer<CChar>.allocate(
-                    capacity: Int(512)
+                    capacity: MemoryLayout<kernel_version_t>.size
                 )
+                defer { kernelVersionStr.deallocate() }
                 try Mach.call(host_kernel_version(self.name, kernelVersionStr))
                 return String(cString: kernelVersionStr)
             }

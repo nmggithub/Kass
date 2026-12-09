@@ -144,6 +144,9 @@ extension BSD {
             try BSDCore.BSD.call(call(self.rawValue), returnsErrno: true)
         }
 
+        /// Whether this object allocated `rawValue` (and so must deallocate it).
+        private var ownsRawValue = false
+
         /// Initializes a new POSIX spawn attributes object with the given raw value.
         public init(rawValue: UnsafeMutablePointer<posix_spawnattr_t?>) {
             self.rawValue = rawValue
@@ -152,13 +155,20 @@ extension BSD {
         /// Initializes a new POSIX spawn attributes object.
         public convenience init() throws {
             let attrPointer = UnsafeMutablePointer<posix_spawnattr_t?>.allocate(capacity: 1)
-            try BSDCore.BSD.call(posix_spawnattr_init(attrPointer), returnsErrno: true)
+            do {
+                try BSDCore.BSD.call(posix_spawnattr_init(attrPointer), returnsErrno: true)
+            } catch {
+                attrPointer.deallocate()
+                throw error
+            }
             guard attrPointer.pointee != nil else {
                 // If we somehow got past the return code check above, but the raw value is
                 //  still nil, we have a problem. We simulate a kernel memory error.
+                attrPointer.deallocate()
                 throw POSIXError(.ENOMEM)
             }
             self.init(rawValue: attrPointer)
+            self.ownsRawValue = true
         }
 
         /// Gets the flags.
@@ -397,6 +407,7 @@ extension BSD {
         deinit {
             let _ = try? BSDCore.BSD.call(
                 posix_spawnattr_destroy(self.rawValue), returnsErrno: true)
+            if self.ownsRawValue { self.rawValue.deallocate() }
         }
     }
 
@@ -407,6 +418,9 @@ extension BSD {
         /// The raw file actions.
         public var rawValue: UnsafeMutablePointer<posix_spawn_file_actions_t?>
 
+        /// Whether this object allocated `rawValue` (and so must deallocate it).
+        private var ownsRawValue = false
+
         /// Initializes a new POSIX spawn file actions object with the given raw value.
         public init(rawValue: UnsafeMutablePointer<posix_spawn_file_actions_t?>) {
             self.rawValue = rawValue
@@ -416,14 +430,21 @@ extension BSD {
         public convenience init() throws {
             let fileActionsPointer =
                 UnsafeMutablePointer<posix_spawn_file_actions_t?>.allocate(capacity: 1)
-            try BSDCore.BSD.call(
-                posix_spawn_file_actions_init(fileActionsPointer), returnsErrno: true)
+            do {
+                try BSDCore.BSD.call(
+                    posix_spawn_file_actions_init(fileActionsPointer), returnsErrno: true)
+            } catch {
+                fileActionsPointer.deallocate()
+                throw error
+            }
             guard fileActionsPointer.pointee != nil else {
                 // If we somehow got past the return code check above, but the raw value is still
                 //  nil, we have a problem. We simulate a kernel memory error.
+                fileActionsPointer.deallocate()
                 throw POSIXError(.ENOMEM)
             }
             self.init(rawValue: fileActionsPointer)
+            self.ownsRawValue = true
         }
 
         /// Adds an action to change the working directory.
@@ -543,6 +564,7 @@ extension BSD {
         deinit {
             let _ = try? BSDCore.BSD.call(
                 posix_spawn_file_actions_destroy(self.rawValue), returnsErrno: true)
+            if self.ownsRawValue { self.rawValue.deallocate() }
         }
     }
 

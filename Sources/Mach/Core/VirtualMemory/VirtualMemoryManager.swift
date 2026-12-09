@@ -236,6 +236,8 @@
 
         /// Reads the contents of a virtual memory region in the task's address space into a
         /// new (potentially-specified) address in the current task's address space.
+        /// - Important: If `outPointer` is `nil`, the kernel allocates the returned buffer in the current task, and
+        /// deallocating it (with `vm_deallocate`) is the responsibility of the caller.
         public func read(
             from inPointer: UnsafeRawPointer?,
             size: mach_vm_size_t,
@@ -289,8 +291,13 @@
     extension Mach.VirtualMemoryManager {
         /// Reads a value from a virtual memory region in the task's address space.
         public func read<T: BitwiseCopyable>(from inPointer: UnsafePointer<T>?) throws -> T {
-            return try self.read(from: inPointer, size: mach_vm_size_t(MemoryLayout<T>.size))
-                .load(as: T.self)
+            // Read directly into the value, so the kernel doesn't allocate a buffer for it.
+            let value = UnsafeMutablePointer<T>.allocate(capacity: 1)
+            defer { value.deallocate() }
+            try self.read(
+                from: inPointer, size: mach_vm_size_t(MemoryLayout<T>.size), into: value
+            )
+            return value.pointee
         }
 
         /// Writes a value into a virtual memory region in the task's address space.
@@ -308,13 +315,26 @@
         public func readNullTerminatedString(
             from pointer: UnsafePointer<Int8>, encoding: String.Encoding
         ) throws -> String? {
-            var walkingPointer = pointer
+            // Read in chunks that end on 4 KiB boundaries (the smallest page size), so we never read from a page past
+            // the one containing the terminator, which may not be mapped.
+            let chunkBoundary = 4096
+            let chunk = UnsafeMutableRawBufferPointer.allocate(
+                byteCount: chunkBoundary, alignment: 1)
+            defer { chunk.deallocate() }
+            var address = UnsafeRawPointer(pointer)
             var resultData = Data()
             while true {
-                let byte = try self.read(from: walkingPointer)
-                if byte == Int8(0) { break }
-                resultData.append(UInt8(byte))
-                walkingPointer = walkingPointer.advanced(by: 1)
+                let chunkSize = chunkBoundary - Int(bitPattern: address) % chunkBoundary
+                let bytes = try self.read(
+                    from: address, size: mach_vm_size_t(chunkSize), into: chunk.baseAddress
+                )
+                guard !bytes.isEmpty else { throw MachError(.failure) }  // We simulate a kernel error here.
+                if let terminatorIndex = bytes.firstIndex(of: 0) {
+                    resultData.append(contentsOf: bytes[..<terminatorIndex])
+                    break
+                }
+                resultData.append(contentsOf: bytes)
+                address += bytes.count
             }
             return String(data: resultData, encoding: encoding)
         }

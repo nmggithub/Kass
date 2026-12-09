@@ -64,13 +64,18 @@ extension attrlist {
     }
 
     /// Gets the attributes for a file or directory.
+    /// - Important: Deallocating the returned buffer (with ``BSD/FSAttributeBuffer/deallocate()``) is the
+    /// responsibility of the caller. Parsed attributes are copied out of it, except attribute references (like
+    /// `forkList`), which point into it.
     public func get(
         for path: String, options: consuming BSD.FSOptions
     ) throws -> BSD.FSAttributeBuffer {
         if !self.commonExtendedAttributes.isEmpty { options.insert(.useExtendedCommonAttributes) }
         // `getattrlist` truncates, so only get the length field first
         let lengthPointer = UnsafeMutablePointer<UInt32>.allocate(capacity: 1)
+        defer { lengthPointer.deallocate() }
         let listPointer = UnsafeMutablePointer<attrlist>.allocate(capacity: 1)
+        defer { listPointer.deallocate() }
         listPointer.pointee = self  // copy the raw list to the pointer for reuse
         try BSD.call(
             getattrlist(
@@ -87,15 +92,20 @@ extension attrlist {
             byteCount: Int(lengthPointer.pointee), alignment: 4
         )
         // now get the actual attributes
-        try BSD.call(
-            getattrlist(
-                path.cString(using: .utf8),
-                UnsafeMutableRawPointer(listPointer),
-                buffer,
-                Int(lengthPointer.pointee),
-                options.rawValue
+        do {
+            try BSD.call(
+                getattrlist(
+                    path.cString(using: .utf8),
+                    UnsafeMutableRawPointer(listPointer),
+                    buffer,
+                    Int(lengthPointer.pointee),
+                    options.rawValue
+                )
             )
-        )
+        } catch {
+            buffer.deallocate()
+            throw error
+        }
         let secondLength = buffer.withMemoryRebound(
             to: UInt32.self, capacity: 1, { $0.pointee }
         )

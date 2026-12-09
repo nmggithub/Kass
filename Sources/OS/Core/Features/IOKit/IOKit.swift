@@ -15,12 +15,12 @@
 
             /// Copies the superclass name for the given class name.
             public static func copySuperclass(forClass className: CFString) -> CFString? {
-                return IOObjectCopySuperclassForClass(className).takeRetainedValue()
+                return IOObjectCopySuperclassForClass(className)?.takeRetainedValue()
             }
 
             /// Copies the bundler identifier for the given class name.
             public static func copyBundleIdentifier(forClass className: CFString) -> CFString? {
-                return IOObjectCopyBundleIdentifierForClass(className).takeRetainedValue()
+                return IOObjectCopyBundleIdentifierForClass(className)?.takeRetainedValue()
             }
 
             /// The class name of the object.
@@ -36,7 +36,7 @@
 
             /// Copies the class name of the object.
             public func copyClassName() -> CFString? {
-                return IOObjectCopyClass(self.name).takeUnretainedValue()
+                return IOObjectCopyClass(self.name)?.takeRetainedValue()
             }
 
             /// Returns if the object conforms to the given class name.
@@ -773,7 +773,7 @@
                 )
                 guard let unmanagedProperties = propertiesPointer.pointee
                 else { return nil }
-                return unmanagedProperties.takeUnretainedValue()
+                return unmanagedProperties.takeRetainedValue()
             }
 
             /// Creates a representation of the entry's property with
@@ -790,7 +790,7 @@
                         allocator,
                         options,
                     )
-                return unmanagedProperty?.takeUnretainedValue()
+                return unmanagedProperty?.takeRetainedValue()
             }
 
             /// Searches for a property of the entry in the given plane, with

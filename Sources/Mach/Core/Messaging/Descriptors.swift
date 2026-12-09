@@ -254,23 +254,37 @@ extension mach_msg_ool_descriptor_t: Mach.MessageDescriptor {
 /// An out-of-line ports descriptor.
 extension mach_msg_ool_ports_descriptor_t: Mach.MessageDescriptor {
     /// The ports.
-    /// - Important: Setting this property will allocate a new buffer for the ports. Deallocation of
-    /// it, the old buffer, and the ports within the old buffer is the responsibility of the caller.
     public var ports: [Mach.Port] {
-        get {
-            let portsBuffer = UnsafeBufferPointer(
-                start: self.address.bindMemory(
-                    to: mach_port_t.self, capacity: Int(self.count)),
-                count: Int(self.count)
-            )
-            return Array(portsBuffer).map({ portName in Mach.Port(named: portName) })
+        guard let address = self.address else { return [] }
+        let portsBuffer = UnsafeBufferPointer(
+            start: address.bindMemory(to: mach_port_t.self, capacity: Int(self.count)),
+            count: Int(self.count)
+        )
+        return portsBuffer.map { Mach.Port(named: $0) }
+    }
+
+    /// Sets the ports.
+    /// - Important: The port names are copied into a new virtual memory allocation in the current task, which the
+    /// descriptor points to. If `deallocateOnSend` is false, deallocating it (with `vm_deallocate`) is the
+    /// responsibility of the caller. If it's true, the kernel deallocates it when the message is sent (it deallocates
+    /// the whole page range, so the names can't share memory with anything else). The previous allocation, and the
+    /// rights for the ports in it, are not deallocated.
+    public mutating func setPorts(_ ports: [Mach.Port]) throws {
+        guard !ports.isEmpty else {
+            self.address = nil
+            self.count = 0
+            return
         }
-        set {
-            let portsPointer = UnsafeMutablePointer<mach_port_t>.allocate(capacity: newValue.count)
-            portsPointer.initialize(from: newValue.map(\.name), count: newValue.count)
-            self.address = UnsafeMutableRawPointer(portsPointer)
-            self.count = mach_msg_size_t(newValue.count)
-        }
+        var pointer: UnsafeRawPointer? = nil
+        try Mach.Task.current.vm.allocate(
+            &pointer, size: mach_vm_size_t(ports.count * MemoryLayout<mach_port_t>.stride),
+            flags: .anywhere
+        )
+        let portsPointer = UnsafeMutableRawPointer(mutating: pointer)!
+            .bindMemory(to: mach_port_t.self, capacity: ports.count)
+        portsPointer.initialize(from: ports.map(\.name), count: ports.count)
+        self.address = UnsafeMutableRawPointer(portsPointer)
+        self.count = mach_msg_size_t(ports.count)
     }
 
     /// The disposition.
@@ -292,11 +306,12 @@ extension mach_msg_ool_ports_descriptor_t: Mach.MessageDescriptor {
     }
 
     /// Creates a new OOL ports descriptor.
+    /// - Important: See ``setPorts(_:)`` for who deallocates the port names.
     public init(
         ports: [Mach.Port], disposition: Mach.PortDisposition,
         copyMethod: Mach.OOLDescriptorCopyOption,
         deallocateOnSend: Bool = false
-    ) {
+    ) throws {
         self.init(
             address: nil,
             deallocate: deallocateOnSend ? 1 : 0,
@@ -305,7 +320,7 @@ extension mach_msg_ool_ports_descriptor_t: Mach.MessageDescriptor {
             type: Mach.MessageDescriptorType.oolPorts.rawValue,
             count: mach_msg_size_t(ports.count)
         )
-        self.ports = ports
+        try self.setPorts(ports)
     }
 }
 
@@ -474,10 +489,10 @@ extension Mach.MessageDescriptor where Self == mach_msg_ool_ports_descriptor_t {
         _ ports: [Mach.Port], disposition: Mach.PortDisposition,
         copyMethod: Mach.OOLDescriptorCopyOption,
         deallocateOnSend: Bool = false
-    )
+    ) throws
         -> mach_msg_ool_ports_descriptor_t
     {
-        mach_msg_ool_ports_descriptor_t(
+        try mach_msg_ool_ports_descriptor_t(
             ports: ports, disposition: disposition, copyMethod: copyMethod,
             deallocateOnSend: deallocateOnSend
         )

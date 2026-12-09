@@ -229,6 +229,8 @@ extension Mach {
         public init(rawValue: mach_voucher_attr_raw_recipe_t) { self.rawValue = rawValue }
 
         /// Creates a new voucher attribute recipe.
+        /// - Important: This allocates memory for the recipe. Deallocating it (with ``deallocate()``) is the
+        /// responsibility of the caller.
         public init(
             key: Mach.VoucherAttributeKey, command: some Mach.VoucherAttributeRecipeCommand,
             previousVoucher: Mach.Voucher = Mach.Voucher.Nil, content: Data? = nil
@@ -362,6 +364,11 @@ extension Mach {
             )
         }
 
+        /// Deallocates a recipe created with ``init(key:command:previousVoucher:content:)``.
+        /// - Warning: For recipes from ``Mach/Voucher/recipes``, only deallocate the first one, which owns the buffer
+        /// for all of them.
+        public func deallocate() { self.rawValue.deallocate() }
+
         /// The total size of the recipe.
         public var size: Int {
             MemoryLayout<mach_voucher_attr_recipe_data_t>.size + Int(self.contentSize)
@@ -375,6 +382,7 @@ extension Mach.Voucher {
     public convenience init(recipes: consuming [Mach.VoucherAttributeRecipe]) throws {
         let totalSize = recipes.reduce(0, { $0 + $1.size })
         let recipeArray = mach_voucher_attr_raw_recipe_array_t.allocate(capacity: totalSize)
+        defer { recipeArray.deallocate() }  // The kernel copies the recipes.
         var currentPointer = recipeArray
         for recipe in recipes {
             let recipeSize = recipe.size
@@ -403,7 +411,8 @@ extension Mach.Voucher {
         var size = mach_voucher_attr_raw_recipe_size_t(MACH_VOUCHER_ATTR_MAX_RAW_RECIPE_ARRAY_SIZE)
         let rawRecipe = mach_voucher_attr_raw_recipe_t.allocate(capacity: Int(size))
         do {
-            try Mach.call(mach_voucher_extract_attr_recipe(self.name, key.rawValue, rawRecipe, &size))
+            try Mach.call(
+                mach_voucher_extract_attr_recipe(self.name, key.rawValue, rawRecipe, &size))
         } catch {
             rawRecipe.deallocate()
             throw error

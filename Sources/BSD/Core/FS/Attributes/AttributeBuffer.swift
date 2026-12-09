@@ -13,6 +13,9 @@ extension BSD {
         /// - Important: This is only present if the `.returnedAttributes` attribute was requested.
         public let returnedAttributes: attribute_set_t
 
+        /// Deallocates the buffer.
+        public func deallocate() { self.bufferPointer.deallocate() }
+
         /// Reads the attribute buffer from an attribute list.
         init(_ bufferPointer: UnsafeRawBufferPointer, from list: attrlist) {
             self.bufferPointer = bufferPointer
